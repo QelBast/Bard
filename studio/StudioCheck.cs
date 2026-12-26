@@ -119,6 +119,9 @@ static class StudioCheck
         var sampleTask = w.BassDesigner(11); Pump();
         w.SynthTabs!.SelectedIndex = 3; Pump();
         using (var frame = w.BassWindow!.CaptureRenderedFrame()!) frame.Save(Path.Combine(dir, "samples48.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        w.SynthTabs.SelectedIndex = 6; Pump();
+        Check(w.BassWindow!.GetVisualDescendants().OfType<Button>().Any(b => b.Content?.ToString() == "Профиль тембров"), "Timbre controls");
+        using (var frame = w.BassWindow!.CaptureRenderedFrame()!) frame.Save(Path.Combine(dir, "timbre52.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
         w.SynthTabs.SelectedIndex = 5; Pump();
         Check(w.BassWindow!.GetVisualDescendants().OfType<Button>().Any(b => b.Content?.ToString() == "Профиль грува"), "Groove controls");
         using (var frame = w.BassWindow!.CaptureRenderedFrame()!) frame.Save(Path.Combine(dir, "groove51.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());

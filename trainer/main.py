@@ -37,6 +37,7 @@ MODELS = {
     "groove51": "Грув · исполнение ударных",
     "punch50": "Бас 808 · длительность нот",
     "evolution49": "Развитие аранжировки · Trap",
+    "timbre52": "Нейросинтез · волновые таблицы",
     "sample48": "Семплы · подбор ударных",
     "melody47": "Melody & Sound · 16 тактов",
     "genre46": "Genre Composer · 4 такта",
@@ -79,15 +80,17 @@ class Job:
             self.args += ["--out"]
         self.args += [str(self.weights), "--device", device, "--epochs", str(epochs)]
         self.state = dict(model=model, device=device, epochs=epochs)
-        if model == "sample48":
+        if model in ("sample48", "timbre52"):
             if genre and genre not in TRAP_KEYS:
                 raise ValueError("Выберите жанр Trap")
-            self.weights = self.folder / "kit.bardsamples"
+            self.weights = self.folder / (
+                "model.bardtimbre" if model == "timbre52" else "kit.bardsamples"
+            )
             self.args = [
                 str(self.exe),
                 "-u",
                 "-m",
-                "trainer.sample48",
+                "trainer." + model,
                 "--out",
                 str(self.weights),
                 "--device",
@@ -323,6 +326,8 @@ class Job:
             cmd += ["--punch-profile", str(self.weights)]
         elif self.model == "evolution49":
             cmd += ["--evolution-profile", str(self.weights)]
+        elif self.model == "timbre52":
+            cmd += ["--timbre-profile", str(self.weights)]
         elif self.model == "sample48":
             cmd += ["--sample-model", str(self.weights)]
         elif self.model == "expression39":
@@ -497,13 +502,17 @@ def desktop():
             "punch50",
             "groove51",
             "sample48",
+            "timbre52",
         ):
             genre.config(values=[GENRES[k] for k in TRAP_KEYS])
             genre.current(1)
             genre.pack(side="left")
             samples = list(MODELS)[model.current()] == "sample48"
             desc.set("Банк Bard + свои WAV" if samples else "4 жанра · выбор для пробы")
-            epochs.set(70 if samples else 40)
+            timbre = list(MODELS)[model.current()] == "timbre52"
+            if timbre:
+                desc.set("Встроенные волны + свои WAV")
+            epochs.set(80 if timbre else 70 if samples else 40)
         elif list(MODELS)[model.current()] == "trap42":
             desc.set("4 папки MIDI · Trap")
             epochs.set(65)
@@ -518,6 +527,7 @@ def desktop():
         if key in (
             "trap42",
             "sample48",
+            "timbre52",
             "genre46",
             "melody47",
             "evolution49",
@@ -552,6 +562,14 @@ def desktop():
             messagebox.showerror("Корпус", str(e))
 
     def choose_midi():
+        if list(MODELS)[model.current()] == "timbre52":
+            folder = filedialog.askdirectory(
+                title="Один период WAV · папки lead, arp, chords, pad, counter"
+            )
+            if folder:
+                data.set(folder)
+                desc.set("Волны · " + Path(folder).name[:18])
+            return
         if list(MODELS)[model.current()] == "sample48":
             folder = filedialog.askdirectory(
                 title="WAV до 2 секунд · жанр / kick, snare, hat или perc"
@@ -709,6 +727,11 @@ def desktop():
                     else "Проверьте dataset.json · мало примеров"
                 )
             )
+        if job.model == "timbre52" and job.state["status"] == "ready":
+            m = json.loads(job.weights.read_bytes())["metrics"]
+            state.set(
+                f"Эпоха {m['epoch']} · Свои волны {m['custom']} · Ошибка гармоник {m['mae']:.4f} · model.bardtimbre"
+            )
         if job.model == "sample48" and job.state["status"] == "ready":
             m = json.loads(job.weights.read_bytes())["metrics"]
             state.set(
@@ -755,8 +778,10 @@ def desktop():
                     "punch50",
                     "groove51",
                     "sample48",
+                    "timbre52",
                 ) and list(MODELS)[model.current()] in (
                     "sample48",
+                    "timbre52",
                     "genre46",
                     "melody47",
                     "evolution49",
@@ -774,7 +799,15 @@ def desktop():
                     (
                         TRAP_KEYS
                         if list(MODELS)[model.current()]
-                        in ("genre46", "melody47", "evolution49", "punch50", "groove51", "sample48")
+                        in (
+                            "genre46",
+                            "melody47",
+                            "evolution49",
+                            "punch50",
+                            "groove51",
+                            "sample48",
+                            "timbre52",
+                        )
                         else list(GENRES)
                     )[genre.current()],
                     int(cache_size.get())

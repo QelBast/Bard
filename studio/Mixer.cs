@@ -114,31 +114,31 @@ public partial class MainWindow
 
     static Slider Fader(int min, int max, int value) => new() { Minimum = min, Maximum = max, Value = value, Height = 44, Margin = new Thickness(0, -4, 0, -4), IsSnapToTickEnabled = true, TickFrequency = 1 };
 
-    internal async Task RenderAudio(bool full, string? output = null)
+    internal async Task RenderAudio(bool full, string? output = null, bool stems = false)
     {
         if (job != null) { if (!full) job.Cancel(); return; }
         if (!full && previewFile != null) { StopPreview(); return; }
         string prefix = Path.Combine(Path.GetTempPath(), "bard-" + Guid.NewGuid());
-        var wave = prefix + ".wav";
+        var wave = prefix + (stems ? ".zip" : ".wav");
         try
         {
             Stop();
-            if (full && (output ??= await Pick("wav", "Сохранить стереомикс", name)) == null) return;
+            if (full && (output ??= await Pick(stems ? "zip" : "wav", stems ? "Сохранить дорожки WAV" : "Сохранить стереомикс", name)) == null) return;
             if (!File.Exists(Backend.Python)) throw new InvalidOperationException("Для синтеза звука установите полную сборку Bard Studio.");
             job = new();
             sounds.IsEnabled = library.IsEnabled = workspace.IsEnabled = parameters.IsEnabled = mixer.IsEnabled = generate.IsEnabled = false;
             preview.Content = "Отмена";
-            Message(full ? "Записываю стереомикс…" : "Готовлю звук видимых тактов…");
+            Message(stems ? "Записываю отдельные дорожки WAV…" : full ? "Записываю стереомикс…" : "Готовлю звук видимых тактов…");
             var song = session.Song;
             session.ValidateFrozen(true);
             var channels = Player.Channels(session);
             int first = full ? 0 : session.Page * song.Bar, last = full ? song.End : Math.Min(song.End, first + session.Bars * song.Bar);
             song.Save(prefix + ".bard");
-            File.WriteAllText(prefix + ".json", JsonSerializer.Serialize(new { channels, first, last }));
+            File.WriteAllText(prefix + ".json", JsonSerializer.Serialize(new { channels, first, last, stems }));
             await Backend.Run(["-m", "bard.preview", prefix + ".bard", wave, prefix + ".json"], job.Token);
             if (full)
             {
-                File.Move(wave, output!, true); Message("Стереомикс сохранён в " + output);
+                File.Move(wave, output!, true); Message((stems ? "Дорожки сохранены в " : "Стереомикс сохранён в ") + output);
             }
             else
             {

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import expression39, punch50, resynth37, synth35, synth38
+from . import expression39, punch50, resynth37, synth35, synth38, timbre52
 from .bass import VOICES, synth
 from .preview import RATE, voice
 
@@ -103,7 +103,7 @@ class Channel:
             ]
         self.voice51 = (
             {"arp": "chords", "counter": "lead"}.get(self.role, self.role)
-            if "color51" in self.curves
+            if "color51" in self.curves or "scan52" in self.curves
             else self.role
         )
         self.patch38 = (
@@ -111,6 +111,12 @@ class Channel:
             if self.voice51 in synth38.PATCHES and settings.get("instrument", "auto") == "auto"
             else None
         )
+        self.wave52 = None
+        if self.patch38 and all(
+            k in self.curves for k in (*timbre52.SECOND, "scan52", "detune52", "mod52")
+        ):
+            self.wave52 = tuple(self.curves[k][1, 0] for k in timbre52.SECOND)
+            synth38.validate({"lead": self.wave52})
         self.drum_room = (
             self.role == "drums"
             and "room48" in self.curves
@@ -379,6 +385,10 @@ class Channel:
             bell = value("bell47") if "bell47" in self.curves else None
             grit = value("grit47") if "grit47" in self.curves else None
             color = value("color51") if "color51" in self.curves else None
+            if self.wave52:
+                scan = value("scan52")
+                modulation = value("mod52")
+                spread = value("detune52")
             release = synth38.PATCHES[self.voice51][4]
             for a, b, note in active:
                 lo, hi = max(a, start), min(end, b + round(self.rate * release))
@@ -404,6 +414,9 @@ class Channel:
                         bell[region] if bell is not None else None,
                         grit[region] if grit is not None else None,
                         color[region] if color is not None else None,
+                        (self.wave52, scan[region], modulation[region], spread[region])
+                        if self.wave52
+                        else None,
                     )
                     * gain
                 )

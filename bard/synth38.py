@@ -136,6 +136,7 @@ def voice(
     bell=None,
     grit=None,
     color=None,
+    morph=None,
 ):
     _, _, attack, decay, release, gain, cents = PATCHES[role]
     hz = 440 * 2 ** ((pitch - 69) / 12)
@@ -145,11 +146,19 @@ def voice(
         cycle = cycle + 0.000024 * hz * np.sin(2 * np.pi * 5.3 * t) * np.minimum(t * 5, 1)
     elif role == "chords":
         cycle = cycle + 0.00034 * hz * (1 - np.exp(-48 * t))
+    if morph is not None:
+        second, position, depth, spread = morph
+        cents = 2 + spread * 20
+        cycle += 0.105 * depth * np.sin(4 * np.pi * cycle) * np.exp(-10 * t)
     detune = 2 ** (cents / 1200)
     a = lookup(tab, cycle * detune + 0.08)
     b = lookup(tab, cycle / detune - 0.08)
     mid = 0.69 * lookup(tab, cycle) + 0.205 * (a + b)
     side = 0.37 * (a - b) * width
+    if morph is not None:
+        bright = table(second, max(1, min(17, int(0.38 * rate / hz))))
+        amount = np.clip(position + 0.3 * np.exp(-7 * t) - 0.13, 0, 1)
+        mid += amount * (lookup(bright, cycle) - lookup(tab, cycle)) * 0.82
     env = (
         np.minimum(1, t / min(attack, max(duration, 1 / rate)))
         * np.exp(-decay * t)

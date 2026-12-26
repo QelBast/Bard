@@ -56,7 +56,7 @@ def voice(role, n, t, duration, rng, elapsed=None):
     return tone * env * np.exp(-t * decay) * strength
 
 
-def render(snapshot, out, first, last, channels):
+def render(snapshot, out, first, last, channels, stems=False):
     song = Project.load(snapshot)
     from .live import BLOCK, Engine
 
@@ -68,11 +68,48 @@ def render(snapshot, out, first, last, channels):
     engine.attach(snapshot)
     engine.seek(first)
     last_frame = round(last * engine.factor)
+    if stems:
+        return export_stems(engine, song, out, last_frame, channels)
     with wave.open(str(out), "wb") as wav:
         wav.setparams((2, 2, RATE, 0, "NONE", ""))
         while engine.frame < last_frame:
             samples = engine.pull(min(BLOCK, last_frame - engine.frame))
             wav.writeframesraw((samples * 32768).astype("<i2").tobytes())
+
+
+def export_stems(engine, song, out, stop, channels):
+    """One pass keeps kick-dependent sidechain and effect state in sync."""
+    import re
+    from contextlib import ExitStack
+    from tempfile import TemporaryDirectory
+    from zipfile import ZIP_DEFLATED, ZipFile
+
+    from .live import BLOCK
+
+    with TemporaryDirectory(dir=Path(out).parent) as tmp:
+        files = {}
+        with ExitStack() as stack:
+            for key in channels:
+                i = int(key)
+                if i < 1 or i >= len(song.tracks):
+                    raise ValueError("Нет такой дорожки")
+                label = re.sub(r"[^\w -]", "_", song.tracks[i].name)[:56]
+                path = Path(tmp) / f"{i:02}-{label}.wav"
+                w = stack.enter_context(wave.open(str(path), "wb"))
+                w.setparams((2, 2, RATE, 0, "NONE", ""))
+                files[key] = (path, w)
+            while engine.frame < stop:
+                batch = {}
+                engine.pull(min(BLOCK, stop - engine.frame), batch)
+                for key, (path, w) in files.items():
+                    # Common headroom preserves the balance between tracks.
+                    x = batch[key].T * 0.5
+                    if not np.isfinite(x).all() or abs(x).max() >= 1:
+                        raise ValueError("Перегрузка дорожки " + key + ". Уменьшите уровень.")
+                    w.writeframesraw((x * 32768).astype("<i2").tobytes())
+        with ZipFile(out, "w", ZIP_DEFLATED, compresslevel=2) as z:
+            for path, _ in files.values():
+                z.write(path, path.name)
 
 
 if __name__ == "__main__":

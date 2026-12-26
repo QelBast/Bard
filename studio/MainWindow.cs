@@ -158,7 +158,7 @@ public partial class MainWindow : Window
         var foot = PanelBox(Line("Auto,*,Auto", layers, Txt("Alt + щелчок по слою — сменить партию", 12, Muted), Row(vel, velocity, delete)), new(15, 0));
         workspace = Workshop(rollHeader, foot);
         var main = BuildDock(side);
-        Content = Stack("63,*,31", header, main, PanelBox(Line("Auto,*,Auto,Auto", Txt("BARD   /   5.1", 11, Mint, true), status, Row(Btn("Версии", () => _ = VersionDialog(), "plain"), layoutMenu, Btn("Модели", () => _ = ModelDialog(), "plain")), levelMeter), new(18, 0), "#161A1D"));
+        Content = Stack("63,*,31", header, main, PanelBox(Line("Auto,*,Auto,Auto", Txt("BARD   /   5.2", 11, Mint, true), status, Row(Btn("Версии", () => _ = VersionDialog(), "plain"), layoutMenu, Btn("Модели", () => _ = ModelDialog(), "plain")), levelMeter), new(18, 0), "#161A1D"));
         grid.SelectionChanged += (_, _) => { session.Step = grid.SelectedIndex switch { 0 => 240, 2 => 60, 3 => 160, 4 => 80, 5 => 40, _ => 120 }; piano.InvalidateVisual(); };
         zoom.SelectionChanged += (_, _) => { session.Bars = 2 << zoom.SelectedIndex; session.Choose(session.Index, session.Page * session.Song.Bar); Refresh(); };
         genre.SelectionChanged += (_, _) => { if (!updating && genre.SelectedIndex >= 0) { promptApplied = prompt.Text; tempo.Text = Recipe.Tempos[genre.SelectedIndex].ToString(); mode.SelectedIndex = Recipe.Scales[genre.SelectedIndex]; } };
@@ -218,7 +218,7 @@ public partial class MainWindow : Window
         RefreshWorkshop(); player.Update(session, loop);
         if (displayedTrack != session.Index && sounds.Classes.Contains("tabOn")) LibraryView();
         if (displayedTrack != session.Index && mixer.IsVisible && switchMix.Classes.Contains("tabOn")) DrawMixer();
-        Title = "Bard Studio 5.1  ·  " + name + (session.Dirty ? " *" : "");
+        Title = "Bard Studio 5.2  ·  " + name + (session.Dirty ? " *" : "");
         ToolTip.SetTip(projectName, name); projectName.Text = name + (session.Dirty ? "  •" : "");
         stats.Text = $"{session.Song.Bpm} BPM     /     4⁄4     /     {session.Song.End / session.Song.Bar} тактов";
         part.Text = Ru(session.Part.Name); part.Foreground = Ink(Hue(session.Index));
@@ -399,6 +399,8 @@ public partial class MainWindow : Window
         sound.Click += async (_, _) => await SaveSound();
         var wav = new MenuItem { Header = "Стереомикс WAV" };
         wav.Click += async (_, _) => await RenderAudio(true);
+        var stems = new MenuItem { Header = "Дорожки WAV · ZIP" };
+        stems.Click += async (_, _) => await RenderAudio(true, stems: true);
         var bridge = new MenuItem { Header = "Bard Bridge · MIDI для VST3" };
         bridge.Click += (_, _) =>
         {
@@ -409,7 +411,7 @@ public partial class MainWindow : Window
             }
             catch (Exception e) { Message(e.Message); }
         };
-        var menu = new ContextMenu { ItemsSource = new[] { all, one, mixMidi, bridge, wav, sound } };
+        var menu = new ContextMenu { ItemsSource = new[] { all, one, mixMidi, bridge, wav, stems, sound } };
         menu.Open(export);
     }
     async Task Midi(bool one, bool automation = false)

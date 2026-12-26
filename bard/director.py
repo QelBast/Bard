@@ -334,6 +334,7 @@ def direct(generate, args, expression=None, forms=None, composer=None, feedback=
                         "kit_folder",
                         "sample_model",
                         "trap_model",
+                        "timbre_profile",
                         "groove_profile",
                         "punch_profile",
                         "evolution_profile",
