@@ -13,9 +13,9 @@ RATE = 44100
 TAU = np.pi * 2
 
 
-def voice(role, n, t, duration, rng):
+def voice(role, n, t, duration, rng, elapsed=None):
     f = 440 * 2 ** ((n.pitch - 69) / 12)
-    phase = TAU * f * t
+    phase = TAU * f * (t if elapsed is None else elapsed)
     if role == "sub":
         return (
             np.sin(phase) * np.minimum(1, t * 200) * np.clip(1 - (t - duration) * 16, 0, 1) * 0.84

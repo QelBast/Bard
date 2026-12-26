@@ -29,7 +29,7 @@ public partial class MainWindow
     internal async Task ImportStemProject(string path)
     {
         var song = Song.Load(path);
-        if (song.StudioMix.Count > 0 || song.Tracks.Count > 7 || song.HookComposer != null || song.Pinned.Count > 0)
+        if (song.StudioMix.Count > 0 || song.Tracks.Count > 8 || song.HookComposer != null || song.Pinned.Count > 0)
             throw new InvalidDataException("Выберите исходный track.bard из Trainer. Для отредактированных проектов используйте Ctrl+O.");
         var dlg = StemWindow = new Window { Title = "Стемы из Trainer", Width = 550, Height = 232 + (song.Tracks.Count - 1) * 48, CanResize = false, WindowStartupLocation = WindowStartupLocation.CenterOwner };
         var rows = new StackPanel { Spacing = 5 };
@@ -45,7 +45,7 @@ public partial class MainWindow
         }
         foreach (var part in song.Tracks.Skip(1))
         {
-            string title = part.Name switch { "Kick" => "Бочка", "Snare" => "Малый барабан", "Hi-Hat" => "Хэт", "Bass" => "Бас", "Lead / Instruments" => "Мелодия и аккорды", "Vocal melody" => "Мелодия вокала", _ => part.Name };
+            string title = part.Name switch { "Kick" => "Бочка", "Snare" => "Малый барабан", "Hi-Hat" => "Хэт", "Bass" => "Бас", "Lead" => "Мелодия", "Chords" => "Аккорды", "Lead / Instruments" => "Мелодия и аккорды", "Vocal melody" => "Мелодия вокала", _ => part.Name };
             var check = new CheckBox { IsChecked = true, Content = title, FontSize = 15, VerticalAlignment = VerticalAlignment.Center };
             boxes.Add(check);
             check.IsCheckedChanged += (_, _) => Update();
@@ -56,7 +56,7 @@ public partial class MainWindow
         Update();
         dlg.Content = PanelBox(Stack("38,34,*,34,50", Line("*,Auto", Txt("Стемы из Trainer", 24, Text, true), Txt($"{song.Bpm} BPM   ·   4/4", 14, Mint, true)),
             Txt("Откроется новый проект с выбранными MIDI-партиями.", 14, Muted),
-            new ScrollViewer { Content = rows }, Txt("Исходный файл останется без изменений.", 13, Muted),
+            new ScrollViewer { Content = rows }, Txt($"Всего нот · {song.Tracks.Sum(t => t.Notes.Count)}    /    Pitch Bend · {song.Tracks.Sum(t => t.Curves.GetValueOrDefault("bend39", []).Length + t.Events.Count(e => e.GetProperty("type").GetString() == "pitchwheel"))}", 13, Muted),
             Line("*,Auto,Auto", picked, Btn("Отмена", () => dlg.Close(false), "plain"), open)), new(22), Bg);
         if (!await dlg.ShowDialog<bool>(this)) return;
         if (session.Dirty && !await Confirm("Открыть выбранные партии без сохранения текущих правок?")) return;

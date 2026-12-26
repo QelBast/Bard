@@ -75,19 +75,19 @@ static class StudioCheck
             }
             return;
         }
-        var probe44 = Path.Combine(Backend.Root, "runs", "training", "test44", "projects", "dark-trap.wav", "track.bard");
+        var probe44 = Path.Combine(Backend.Root, "runs", "training", "final45", "projects", "hard-trap.wav", "track.bard");
         if (!File.Exists(probe44))
         {
             probe44 = Path.Combine(dir, "import44.bard");
             var basic = Song.Blank();
-            (basic with { Tracks = [basic.Tracks[0], .. new[] { "Kick", "Snare", "Hi-Hat", "Bass", "Lead / Instruments" }.Select((name, index) => basic.Tracks[1] with { Name = name, Notes = [new Tone(0, 480, 36 + index, 80, index < 3 ? 9 : 1)] })] }).Save(probe44);
+            (basic with { Tracks = [basic.Tracks[0], .. new[] { "Kick", "Snare", "Hi-Hat", "Bass", "Lead", "Chords" }.Select((name, index) => basic.Tracks[1] with { Name = name, Notes = [new Tone(0, 480, 36 + index, 80, index < 3 ? 9 : 1)] })] }).Save(probe44);
         }
         {
             var stems = Song.Load(probe44);
             var pick = MainWindow.StemSelection(stems, [1, 4]);
             Check(pick.Tracks.Count == 3 && pick.Tracks[2] == stems.Tracks[4] && pick.Tempo == stems.Tempo, "Stem selection");
             var modal44 = w.ImportStemProject(probe44); Pump();
-            using (var frame = w.StemWindow!.CaptureRenderedFrame()!) frame.Save(Path.Combine(dir, "stem44.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+            using (var frame = w.StemWindow!.CaptureRenderedFrame()!) frame.Save(Path.Combine(dir, "stem45.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
             var checks = w.StemWindow!.GetVisualDescendants().OfType<CheckBox>().ToList();
             var confirm = w.StemWindow!.GetVisualDescendants().OfType<Button>().First(button => button.Content?.ToString() == "Открыть партии");
             foreach (var check in checks) check.IsChecked = false;

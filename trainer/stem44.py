@@ -189,12 +189,33 @@ def assemble(source, folder, bpm=0, sensitivity=50):
 def export(song, folder):
     folder.mkdir(parents=True, exist_ok=False)
     song.save(folder / "track.bard")
+    # Studio plays/exports bend curves itself. Keep wheel events only in MIDI.
+    if any(e["type"] == "pitchwheel" for t in song.tracks for e in t.events):
+        path = folder / "track.bard"
+        data = json.loads(path.read_text(encoding="utf8"))
+        for t in data["tracks"]:
+            points = {}
+            for e in t["events"]:
+                if e["type"] != "pitchwheel":
+                    continue
+                tick = e["time"]
+                if (
+                    e["pitch"]
+                    and tick > 0
+                    and (not points or points[next(reversed(points))] == 0.5)
+                ):
+                    points.setdefault(tick - 1, 0.5)
+                points[tick] = 0.5 + e["pitch"] / 16384
+            if points:
+                t["events"] = [e for e in t["events"] if e["type"] != "pitchwheel"]
+                t["curves"] = {"bend39": [dict(tick=k, value=v) for k, v in sorted(points.items())]}
+        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf8")
     song.midi(folder / "track.mid")
     for t in song.tracks[1:]:
         Project(480, [song.tracks[0], t]).midi(folder / (t.name.split()[0] + ".mid"))
 
 
-def batch(dataset, out, bpm=0, sensitivity=50, limit=4096, days=30, keep=False):
+def batch(dataset, out, bpm=0, sensitivity=50, limit=4096, days=30, keep=False, refine=False):
     import torch
 
     from .separate33 import SHA, network, separate
@@ -247,6 +268,10 @@ def batch(dataset, out, bpm=0, sensitivity=50, limit=4096, days=30, keep=False):
                         folder, hit = cache34.obtain(root, digest, produce)
                         print("Стемы из кэша" if hit else "Стемы готовы", flush=True)
                         song, details = assemble(src, folder, bpm, sensitivity)
+                        if refine:
+                            from .refine45 import refine as improve
+
+                            song = improve(song, folder, details)
                         export(song, dest)
                         if keep:
                             (dest / "stems").mkdir()
@@ -277,5 +302,6 @@ if __name__ == "__main__":
     parser.add_argument("--cache-mib", type=int, default=4096)
     parser.add_argument("--cache-days", type=int, default=30)
     parser.add_argument("--keep-stems", action="store_true")
+    parser.add_argument("--refine", action="store_true")
     a = parser.parse_args()
-    batch(a.dataset, a.out, a.bpm, a.sensitivity, a.cache_mib, a.cache_days, a.keep_stems)
+    batch(a.dataset, a.out, a.bpm, a.sensitivity, a.cache_mib, a.cache_days, a.keep_stems, a.refine)

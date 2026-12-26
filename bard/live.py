@@ -222,6 +222,17 @@ class Channel:
         stereo[1] *= np.sin(pan) * level
         return stereo
 
+    def bent_time(self, a, b, lo, hi):
+        elapsed = None
+        if self.bend39 is not None:
+            # Integrate pitch from note onset, independent of audio block boundaries.
+            ticks = np.minimum(np.arange(lo, hi), b) / self.factor
+            elapsed = (
+                expression39.phase_at(self.bend39, ticks)
+                - expression39.phase_at(self.bend39, a / self.factor)
+            ) * self.factor / self.rate + np.maximum(0, np.arange(lo, hi) - b) / self.rate
+        return elapsed
+
     def synthesize(self, start, length, rng):
         if length > 256 and self.modulated:
             return np.concatenate(
@@ -349,14 +360,7 @@ class Channel:
                     continue
                 t = np.arange(lo - a, hi - a, dtype=float) / self.rate
                 region = slice(lo - start, hi - start)
-                elapsed = None
-                if self.bend39 is not None:
-                    # Integrate pitch from note onset, independent of audio block boundaries.
-                    ticks = np.minimum(np.arange(lo, hi), b) / self.factor
-                    elapsed = (
-                        expression39.phase_at(self.bend39, ticks)
-                        - expression39.phase_at(self.bend39, a / self.factor)
-                    ) * self.factor / self.rate + np.maximum(0, np.arange(lo, hi) - b) / self.rate
+                elapsed = self.bent_time(a, b, lo, hi)
                 gain = note.velocity / 127
                 if "decay41" in self.curves:
                     gain = gain * np.exp(-12 * self.curves["decay41"][1, 0] * t)
@@ -443,7 +447,9 @@ class Channel:
                         self.rate,
                     )
                 else:
-                    signal = voice(preset, note, t, (b - a) / self.rate, rng)
+                    signal = voice(
+                        preset, note, t, (b - a) / self.rate, rng, self.bent_time(a, b, lo, hi)
+                    )
                 mono[region] += signal * (note.velocity / 127)
             stereo = np.stack([mono, mono])
         if stereo.shape[-1] != length:

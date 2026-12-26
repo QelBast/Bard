@@ -5,7 +5,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-dest = Path("runs/StudioPayload44")
+dest = Path("runs/StudioPayload45")
 runtime = dest / "runtime"
 base = Path(sys.base_prefix)
 
@@ -62,7 +62,7 @@ editor = Path("runs/BardStudio")
 if not (editor / "BardStudio.exe").is_file():
     raise FileNotFoundError("Publish studio into runs/BardStudio before bundling")
 with zipfile.ZipFile(
-    "runs/StudioPayload44.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=2
+    "runs/StudioPayload45.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=2
 ) as archive:
     for folder in [dest, editor]:
         for path in folder.rglob("*"):
