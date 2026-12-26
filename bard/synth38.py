@@ -124,7 +124,18 @@ def table(partials, limit):
 
 
 def voice(
-    role, partials, pitch, t, duration, rate, width, elapsed=None, drive=0, bell=None, grit=None
+    role,
+    partials,
+    pitch,
+    t,
+    duration,
+    rate,
+    width,
+    elapsed=None,
+    drive=0,
+    bell=None,
+    grit=None,
+    color=None,
 ):
     _, _, attack, decay, release, gain, cents = PATCHES[role]
     hz = 440 * 2 ** ((pitch - 69) / 12)
@@ -172,4 +183,13 @@ def voice(
             env *= np.exp(-6 * t)
         else:
             mid = 0.82 * np.tanh(1.95 * mid)
+    if color is not None:
+        # The initial pluck is bright, with a softer sustained body.
+        attack_mix = color * (0.28 + 0.72 * np.exp(-9 * t))
+        transient = np.sin(
+            2 * np.pi * cycle * 2 + 0.95 * np.sin(2 * np.pi * cycle) * np.exp(-15 * t)
+        )
+        mid = mid * (1 - 0.38 * attack_mix) + attack_mix * (
+            0.31 * transient + 0.46 * np.tanh(2 * mid)
+        )
     return np.stack((mid + side, mid - side)) * (env * gain)

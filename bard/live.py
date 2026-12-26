@@ -101,9 +101,14 @@ class Channel:
                 for i in range(1, len(ticks))
                 if levels[i - 1] > 0 and levels[i] == 0
             ]
+        self.voice51 = (
+            {"arp": "chords", "counter": "lead"}.get(self.role, self.role)
+            if "color51" in self.curves
+            else self.role
+        )
         self.patch38 = (
             synth38.profile(self.curves)
-            if self.role in synth38.PATCHES and settings.get("instrument", "auto") == "auto"
+            if self.voice51 in synth38.PATCHES and settings.get("instrument", "auto") == "auto"
             else None
         )
         self.drum_room = (
@@ -373,7 +378,8 @@ class Channel:
             width = value("width38") if "width38" in self.curves else np.full(length, 0.72)
             bell = value("bell47") if "bell47" in self.curves else None
             grit = value("grit47") if "grit47" in self.curves else None
-            release = synth38.PATCHES[self.role][4]
+            color = value("color51") if "color51" in self.curves else None
+            release = synth38.PATCHES[self.voice51][4]
             for a, b, note in active:
                 lo, hi = max(a, start), min(end, b + round(self.rate * release))
                 if hi <= lo:
@@ -386,7 +392,7 @@ class Channel:
                     gain = gain * np.exp(-12 * self.curves["decay41"][1, 0] * t)
                 stereo[:, region] += (
                     synth38.voice(
-                        self.role,
+                        self.voice51,
                         self.patch38,
                         note.pitch,
                         t,
@@ -397,6 +403,7 @@ class Channel:
                         self.curves["drive42"][1, 0] if "drive42" in self.curves else 0,
                         bell[region] if bell is not None else None,
                         grit[region] if grit is not None else None,
+                        color[region] if color is not None else None,
                     )
                     * gain
                 )

@@ -35,6 +35,9 @@ def render(project, report, directory, feel, swing, sound):
         lead.notes = sorted(original + [n for n in lead.notes if not start <= n.start < end])
     if pins:
         pins.restore(project)
+    from . import groove51
+
+    groove51.apply(project, report, seed)
     from .punch50 import apply as punch
 
     lanes50 = punch(project, report) if "_sound29" in report else {}
@@ -201,6 +204,7 @@ def render(project, report, directory, feel, swing, sound):
             from .synth38 import design as synth_design
 
             synth_design(data, report, *report.pop("_synth38"))
+        groove51.palette(project, data, report, seed)
         for i, lanes in lanes50.items():
             data["tracks"][i].setdefault("curves", {}).update(lanes)
         amount48 = report.pop("_fx48", 0)

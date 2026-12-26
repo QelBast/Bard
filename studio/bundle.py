@@ -1,11 +1,12 @@
 """Stage a relocatable CPU runtime from the active Windows venv."""
 
 import shutil
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
 
-dest = Path("runs/StudioPayload50")
+dest = Path("runs/StudioPayload51")
 runtime = dest / "runtime"
 base = Path(sys.base_prefix)
 
@@ -40,11 +41,11 @@ for file in [
     shutil.copy2(base / file, runtime)
 for folder in ["Lib", "DLLs"]:
     tree(base / folder, runtime / folder)
-(runtime / "python314._pth").write_text(".\nLib\nDLLs\nLib/site-packages\n..\nimport site\n")
+(runtime / "python314._pth").write_text(".\nLib\nDLLs\nLib/site-packages\n..\n")
 packages = runtime / "Lib/site-packages"
 packages.mkdir(exist_ok=True)
 for dep in (
-    "mido packaging numpy numpy.libs onnxruntime torch torchgen functorch sympy mpmath "
+    "defusedxml mido packaging numpy numpy.libs onnxruntime torch torchgen functorch sympy mpmath "
     "filelock networkx jinja2 markupsafe fsspec typing_extensions flatbuffers google"
 ).split():
     for src in (Path(sys.prefix) / "Lib/site-packages").glob(dep + "*"):
@@ -58,11 +59,27 @@ for model in "planner-v2.pt groove-v1.pt sections-v1.pt arrangement-v2-final.pt 
     shutil.copy2(Path("runs") / model, dest / "runs")
 tree(Path("bard"), dest / "bard")
 
+# Test the staged runtime, not the developer venv or a user-site fallback.
+subprocess.run(
+    [
+        str((runtime / "python.exe").resolve()),
+        "-I",
+        "-B",
+        "-c",
+        "import sys, pathlib, defusedxml.ElementTree, bard.score, bard.modern, bard.live, "
+        "bard.copilot, bard.production40, bard.studio, bard.reference31, onnxruntime; "
+        "root = pathlib.Path(sys.executable).resolve().parent.parent; "
+        "assert all(pathlib.Path(p).resolve().is_relative_to(root) for p in sys.path); "
+        "assert pathlib.Path(defusedxml.__file__).resolve().is_relative_to(root / 'runtime')",
+    ],
+    cwd=dest,
+    check=True,
+)
 editor = Path("runs/BardStudio")
 if not (editor / "BardStudio.exe").is_file():
     raise FileNotFoundError("Publish studio into runs/BardStudio before bundling")
 with zipfile.ZipFile(
-    "runs/StudioPayload50.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=2
+    "runs/StudioPayload51.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=2
 ) as archive:
     for folder in [dest, editor]:
         for path in folder.rglob("*"):

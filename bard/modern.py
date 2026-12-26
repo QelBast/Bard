@@ -731,6 +731,10 @@ def main():
     parser.add_argument("--bass-lfo", type=int, choices=(0, 1, 2, 4), default=0)
     parser.add_argument("--trap-model", type=Path)
     parser.add_argument("--legacy46", action="store_true")
+    parser.add_argument("--legacy50", action="store_true")
+    parser.add_argument("--groove51", type=int, choices=range(101), default=82, metavar="0..100")
+    parser.add_argument("--palette51", type=int, choices=range(101), default=80, metavar="0..100")
+    parser.add_argument("--groove-profile", type=Path)
     parser.add_argument("--legacy49", action="store_true")
     parser.add_argument("--bass50", type=int, choices=range(101), default=85, metavar="0..100")
     parser.add_argument("--drums50", type=int, choices=range(101), default=88, metavar="0..100")
@@ -979,6 +983,8 @@ def main():
             stem["transitions"] if stem and a.ref_harmony else None,
         )
         if a.genre in genres.CATALOG:
+            if a.groove_profile and not context:
+                report["_groove_profile"] = a.groove_profile
             if a.punch_profile and not context:
                 report["_punch_profile"] = a.punch_profile
             if not context:
@@ -1144,6 +1150,7 @@ def main():
                 "drop_profile",
                 "reference31",
                 "kit_folder",
+                "groove_profile",
                 "punch_profile",
                 "evolution_profile",
                 "sample_model",

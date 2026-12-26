@@ -9,7 +9,6 @@ from pathlib import Path
 import numpy as np
 
 from .core import Project, read
-from .score import read_score
 
 ROOT = Path("data/composer-v4")
 SOURCES = ("chorale", "quartet", "madrigal", "chip")
@@ -38,6 +37,8 @@ def encode(parts, ppq):
 
 
 def madrigal(path):
+    from .score import read_score
+
     cached = ROOT / (path.stem + ".bard")
     if not cached.exists():
         read_score(path, skip_grace=True, skip_zero=True).save(cached)
