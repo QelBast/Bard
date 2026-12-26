@@ -4,3 +4,5 @@ music21==10.5.3
 defusedxml>=0.7
 numpy>=2,<3
 pytest>=8
+onnxruntime==1.32.0
+pedalboard==0.9.26

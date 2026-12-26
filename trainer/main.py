@@ -28,6 +28,7 @@ MODELS = {
     "stems33": "Разделение партий · CUDA",
     "reference31": "Референсы · BPM, аккорды и партии",
     "producer": "Director · WAV и секции .bard",
+    "stem44": "Стемы в MIDI · CUDA",
     "transcribe43": "Аудио в MIDI · папка",
     "transfer43": "Trap · дообучить ритм и ударные",
     "trap42": "Trap · обучение с нуля",
@@ -48,10 +49,12 @@ class Job:
         cache_mib=4096,
         cache_days=30,
         keep_stems=False,
+        bpm=0,
+        sensitivity=50,
     ):
         if model not in MODELS or device not in ("cpu", "cuda") or not 1 <= epochs <= 500:
             raise ValueError("Проверьте модель, устройство и число эпох (1–500).")
-        if model == "stems33" and device != "cuda":
+        if model in ("stems33", "stem44") and device != "cuda":
             raise ValueError("Для разделения партий выберите CUDA.")
         if model == "transcribe43":
             device = "cpu"
@@ -67,7 +70,44 @@ class Job:
             self.args += ["--out"]
         self.args += [str(self.weights), "--device", device, "--epochs", str(epochs)]
         self.state = dict(model=model, device=device, epochs=epochs)
-        if model == "transcribe43":
+        if model == "stem44":
+            if not dataset or not Path(dataset).exists():
+                raise ValueError("Выберите аудиофайл или папку")
+            if not 1 <= cache_mib <= 1048576 or not 1 <= cache_days <= 3650:
+                raise ValueError("Проверьте лимиты кэша")
+            if (bpm and not 40 <= bpm <= 240) or not 0 <= sensitivity <= 100:
+                raise ValueError("BPM 40–240 или 0, чувствительность 0–100")
+            source = str(Path(dataset).resolve())
+            self.weights = self.folder / "stems.json"
+            self.args = [
+                str(self.exe),
+                "-u",
+                "-m",
+                "trainer.stem44",
+                "--dataset",
+                source,
+                "--out",
+                str(self.weights),
+                "--bpm",
+                str(bpm),
+                "--sensitivity",
+                str(sensitivity),
+                "--cache-mib",
+                str(cache_mib),
+                "--cache-days",
+                str(cache_days),
+            ]
+            if keep_stems:
+                self.args.append("--keep-stems")
+            self.state.update(
+                dataset=source,
+                bpm=bpm,
+                sensitivity=sensitivity,
+                cache_mib=cache_mib,
+                cache_days=cache_days,
+                keep_stems=keep_stems,
+            )
+        elif model == "transcribe43":
             if not dataset or not Path(dataset).is_dir():
                 raise ValueError("Выберите папку с аудиофайлами")
             self.weights = self.folder / "transcription.json"
@@ -179,7 +219,7 @@ class Job:
                 self.save("cancelled")
 
     def preview(self):
-        if self.model == "transcribe43":
+        if self.model in ("transcribe43", "stem44"):
             raise ValueError("MIDI уже записаны рядом с отчётом")
         if self.state["status"] != "ready" or self.proc.poll() is None:
             raise ValueError("Дождитесь завершения обучения.")
@@ -290,18 +330,43 @@ def desktop():
     keep = tk.BooleanVar(value=False)
     ttk.Checkbutton(cache, text="Сохранить WAV вне кэша", variable=keep).pack(side="left", padx=8)
 
+    stem_controls = ttk.Frame(outer)
+
+    def pick_track():
+        path = filedialog.askopenfilename(
+            title="Одна запись для разделения",
+            filetypes=[("Аудио", "*.wav *.mp3 *.flac *.aif *.aiff")],
+        )
+        if path:
+            data.set(path)
+            desc.set(Path(path).name[:30])
+
+    ttk.Button(stem_controls, text="Один файл…", command=pick_track).pack(side="left")
+    ttk.Label(stem_controls, text="BPM (0 — авто)").pack(side="left", padx=6)
+    bpm44 = ttk.Entry(stem_controls, width=5)
+    bpm44.insert(0, "0")
+    bpm44.pack(side="left")
+    ttk.Label(stem_controls, text="Чувствительность, %").pack(side="left", padx=6)
+    sensitivity44 = ttk.Spinbox(stem_controls, from_=0, to=100, width=5)
+    sensitivity44.set(50)
+    sensitivity44.pack(side="left")
+
     def reset_data(*_):
+        stem_controls.pack_forget()
         cache.pack_forget()
         data.set("")
-        transcribing = list(MODELS)[model.current()] == "transcribe43"
+        transcribing = list(MODELS)[model.current()] in ("transcribe43", "stem44")
         device.config(state="disabled" if transcribing else "readonly")
         epochs.config(state="disabled" if transcribing else "normal")
         start.config(text="Распознать" if transcribing else "Обучить")
         genre.pack_forget()
-        if list(MODELS)[model.current()] == "stems33":
+        if list(MODELS)[model.current()] in ("stems33", "stem44"):
             cache.pack(fill="x", before=graph, pady=4)
             device.current(1)
             desc.set("4 партии · 40 МиБ/мин")
+            if list(MODELS)[model.current()] == "stem44":
+                stem_controls.pack(fill="x", before=graph, pady=4)
+                desc.set("Выберите папку или файл")
         elif list(MODELS)[model.current()] in ("reference31", "stems33", "producer"):
             desc.set(
                 "WAV · lead / pad / stab / bass / drums"
@@ -334,6 +399,7 @@ def desktop():
         if key in (
             "trap42",
             "transcribe43",
+            "stem44",
             "transfer43",
             "expression39",
             "drop36",
@@ -359,7 +425,7 @@ def desktop():
             messagebox.showerror("Корпус", str(e))
 
     def choose_midi():
-        if list(MODELS)[model.current()] == "transcribe43":
+        if list(MODELS)[model.current()] in ("transcribe43", "stem44"):
             folder = filedialog.askdirectory(title="Исходные записи для транскрипции")
             if folder:
                 data.set(folder)
@@ -475,11 +541,17 @@ def desktop():
             state.set("Готово · profile.bardref и profile.analysis.json")
         if job.model == "stems33" and job.state["status"] == "ready":
             state.set("Результаты → profile.html для прослушивания · profile.bardref для Studio")
+        if job.model == "stem44" and job.state["status"] == "ready":
+            rows = json.loads(job.weights.read_text(encoding="utf8"))
+            state.set(
+                f"Готово {sum('project' in r for r in rows)} из {len(rows)} · Результаты → projects → track.bard и track.mid"
+            )
         if job.model == "transcribe43" and job.state["status"] == "ready":
             state.set("Готово · Результаты → midi и transcription.json")
         test.config(
             state="normal"
-            if job.model not in ("producer", "transcribe43") and job.state["status"] == "ready"
+            if job.model not in ("producer", "transcribe43", "stem44")
+            and job.state["status"] == "ready"
             else "disabled"
         )
 
@@ -495,11 +567,17 @@ def desktop():
                     int(epochs.get()),
                     data.get(),
                     list(GENRES)[genre.current()],
-                    int(cache_size.get()) if list(MODELS)[model.current()] == "stems33" else 4096,
-                    int(cache_days.get()) if list(MODELS)[model.current()] == "stems33" else 30,
+                    int(cache_size.get())
+                    if list(MODELS)[model.current()] in ("stems33", "stem44")
+                    else 4096,
+                    int(cache_days.get())
+                    if list(MODELS)[model.current()] in ("stems33", "stem44")
+                    else 30,
                     keep.get(),
+                    int(bpm44.get() or 0) if list(MODELS)[model.current()] == "stem44" else 0,
+                    int(sensitivity44.get()) if list(MODELS)[model.current()] == "stem44" else 50,
                 )
-                if new.model == "stems33":
+                if new.model in ("stems33", "stem44"):
                     RUNS.mkdir(exist_ok=True, parents=True)
                     tmp = RUNS / (uuid4().hex + ".tmp")
                     tmp.write_text(
@@ -518,7 +596,7 @@ def desktop():
                     "Пробная генерация"
                     if sample
                     else "Транскрипция"
-                    if job.model == "transcribe43"
+                    if job.model in ("transcribe43", "stem44")
                     else "Обучение"
                 )
                 + "   ·   "
@@ -564,8 +642,10 @@ if __name__ == "__main__":
     parser.add_argument("--cache-mib", type=int, default=4096)
     parser.add_argument("--cache-days", type=int, default=30)
     parser.add_argument("--keep-stems", action="store_true")
+    parser.add_argument("--bpm", type=int, default=0)
+    parser.add_argument("--sensitivity", type=int, default=50)
     args = parser.parse_args()
-    if args.model == "transcribe43" and args.preview:
+    if args.model in ("transcribe43", "stem44") and args.preview:
         parser.error("MIDI уже сохраняются в папку результата")
     if args.model == "producer" and args.preview:
         parser.error("Проверяйте профиль на проекте в Studio.")
@@ -579,6 +659,8 @@ if __name__ == "__main__":
             args.cache_mib,
             args.cache_days,
             args.keep_stems,
+            args.bpm,
+            args.sensitivity,
         )
         job.start()
         print(job.folder, flush=True)

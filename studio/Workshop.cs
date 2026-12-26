@@ -308,6 +308,7 @@ public partial class MainWindow
                 Message("Нарисуйте мелодию в сетке и откройте «Клипы», чтобы написать продолжение.");
             }),Item("Открыть .bard или MIDI    Ctrl+O",()=>_=Open()),
             Item("Аудио в MIDI…",()=>_=PickAudio43()),
+            Item("Стемы из Trainer…",()=>_=PickStemProject()),
             Item("Аудиореференсы",()=>_=References()),
             Item("AI-ассистент",()=>_=AssistantHub()),
             Item("Проекты и дубликаты",()=>_=StorageDialog()),

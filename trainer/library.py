@@ -68,6 +68,8 @@ def publish(folder, library, amount=1.0, base=None, mix=None):
         raise ValueError("В Studio выберите «Звук» → «Модель дропа» и откройте profile.barddrop.")
     if model == "producer":
         raise ValueError("Откройте profile.bardproducer в окне анализа звучания Studio.")
+    if model == "stem44":
+        raise ValueError("Откройте projects → track.bard в Studio.")
     if model == "transcribe43":
         raise ValueError("Откройте папку midi в результатах запуска.")
     if model in ("trap42", "transfer43"):
