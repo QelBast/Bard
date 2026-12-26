@@ -47,7 +47,7 @@ def check(root, generate=False, render=False):
                     "auto",
                 ]
                 if version == "45":
-                    cmd += ["--trap-model", "bard/trap43.bardtrap"]
+                    cmd += ["--trap-model", "bard/trap43.bardtrap", "--legacy47"]
                 else:
                     cmd += ["--legacy46"]
                 subprocess.run(cmd, check=True)

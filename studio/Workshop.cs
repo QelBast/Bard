@@ -66,6 +66,9 @@ public partial class MainWindow
             entries.AddRange([("bell47", "Лид · Звон"), ("grit47", "Лид · Перегруз")]);
         if (session.Part.Curves.ContainsKey("edge47") && session.Mix(session.Index).Instrument is "808" or "growl")
             entries.Add(("edge47", "Бас · Перегруз"));
+        if (session.Part.Curves.ContainsKey("sub48")) entries.Add(("sub48", "Бас · Чистый саб"));
+        if (session.Part.Curves.ContainsKey("room48")) entries.Add(("room48", "Ударные · Пространство"));
+        if (session.Part.Curves.ContainsKey("reverse48")) entries.AddRange([("reverse48", "Переход · Реверс"), ("impact48", "Переход · Удар")]);
         if (session.Part.Curves.ContainsKey("resynth") && session.Mix(session.Index).Instrument == "neural") entries.Add(("resynth", "Ресинтез баса"));
         if (session.Part.Role == "drums") entries.Add(("rise", "Подъём перед дропом"));
         if (session.Part.Role == "bass" || session.Mix(session.Index).Instrument is "neural" or "growl" or "808" or "reese" or "wobble" or "sub")

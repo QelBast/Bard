@@ -48,6 +48,8 @@ def check(root, generate=False, render=False):
                 ]
                 if version == "46":
                     cmd += ["--legacy46"]
+                else:
+                    cmd += ["--legacy47"]
                 subprocess.run(cmd, check=True)
             report = json.loads((out / "arrangement.json").read_text(encoding="utf8"))
             assert ("melody47" in report) == (version == "47")

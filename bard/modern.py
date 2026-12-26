@@ -731,6 +731,8 @@ def main():
     parser.add_argument("--bass-lfo", type=int, choices=(0, 1, 2, 4), default=0)
     parser.add_argument("--trap-model", type=Path)
     parser.add_argument("--legacy46", action="store_true")
+    parser.add_argument("--legacy47", action="store_true")
+    parser.add_argument("--sample-model", type=Path)
     parser.add_argument("--genre-adapter", type=Path)
     parser.add_argument("--genre-strength", type=int, default=75)
     parser.add_argument("--bass-gate", type=int, default=100)
@@ -1020,6 +1022,13 @@ def main():
                 a.drum_kit,
                 references.get("spectrum37") if references else None,
             )
+            if (
+                not (a.legacy46 or a.legacy47 or a.context)
+                and a.genre in trap42.KEYS
+                and a.drum_kit == "auto"
+            ):
+                report["_sample48"] = a.sample_model
+                report["_fx48"] = a.drop_strength / 100 if a.drop_mode != "off" else 0
             report["_sound29"] = (a.kit_folder, timbre, a.bass_voice)
             report["_synth_genre"] = a.genre
         if a.genre in genres.PROFILES:
@@ -1126,6 +1135,7 @@ def main():
                 "drop_profile",
                 "reference31",
                 "kit_folder",
+                "sample_model",
                 "genre_adapter",
                 "trap_model",
                 "ratings",

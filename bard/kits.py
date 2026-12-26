@@ -68,7 +68,7 @@ def read_wave(path):
         return np.interp(np.arange(0, len(audio), rate / RATE), np.arange(len(audio)), audio)
 
 
-def kit(key, folder, seed, design="classic", extras=None):
+def kit(key, folder, seed, design="classic", extras=None, selected=None):
     files = []
     if folder:
         folder = Path(folder)
@@ -111,7 +111,10 @@ def kit(key, folder, seed, design="classic", extras=None):
             if audio is not None:
                 break
         layered = audio is None and design != "classic"
-        if layered:
+        if selected:
+            name, audio = selected[i]
+            layered = True
+        elif layered:
             from .drums37 import hit
 
             audio = hit(key, i, seed, design, extras)
@@ -126,6 +129,8 @@ def kit(key, folder, seed, design="classic", extras=None):
             and i == 3
         ):
             peaks[i] = 8700
+        if selected:
+            peaks = [31600, 25900, 11900, 13200]
         fade = min(128, len(audio))
         audio[-fade:] *= np.linspace(1, 0, fade)
         pcm = (audio / max(1e-8, np.max(np.abs(audio))) * peaks[i]).astype("<i2")

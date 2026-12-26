@@ -80,14 +80,35 @@ def render(project, report, directory, feel, swing, sound):
         )
         report.pop("_synth_genre", None)
         key = core["genre"]
+        selected = None
+        if "_sample48" in report:
+            from .sample48 import select as select_kit
+
+            selected = select_kit(key, folder, seed, report.pop("_sample48"), report)
+            folder = None
         used = {}
         for i, sample in enumerate(
-            kit(key, folder, seed, kit37, report.get("kit43")) if "genre_core" in report else [], 1
+            kit(key, folder, seed, kit37, report.get("kit43"), selected)
+            if "genre_core" in report
+            else [],
+            1,
         ):
             if i in data.get("pinned", []) or str(i) in mix:
                 continue
             mix[str(i)] = dict(instrument="sample", sample=sample)
             used[str(i)] = sample["name"]
+            if selected and i in (2, 3, 4):
+                # Keep low-end anchors dry. Vary the room send by section.
+                base = {"dark-trap": 0.42, "trap": 0.27, "hard-trap": 0.16, "trap-metal": 0.19}[key]
+                send = base * (0.85, 0.34, 1)[i - 2]
+                data["tracks"][i].setdefault("curves", {})["room48"] = [
+                    dict(
+                        tick=(s["first_bar"] - 1) * 1920,
+                        value=round(send * (0.68 if s["name"] == "Drop" else 1), 4),
+                    )
+                    for s in report["sections"]
+                ]
+
         if 5 not in data.get("pinned", []):
             preset, curves = bass_design(
                 project.tracks[5],
@@ -157,6 +178,18 @@ def render(project, report, directory, feel, swing, sound):
                         dict(tick=k * 1920, value=round(color[2], 5))
                         for k, color in enumerate(report["melody47"]["colors"])
                     ]
+                if selected and "edge47" in curves:
+                    curves["sub48"] = [
+                        dict(
+                            tick=0,
+                            value={
+                                "trap": 0.62,
+                                "dark-trap": 0.79,
+                                "hard-trap": 0.55,
+                                "trap-metal": 0.39,
+                            }[key],
+                        )
+                    ]
                 data["tracks"][5]["curves"] = curves
         for index, curves39 in expression.items():
             data["tracks"][index].setdefault("curves", {}).update(curves39)
@@ -164,6 +197,18 @@ def render(project, report, directory, feel, swing, sound):
             from .synth38 import design as synth_design
 
             synth_design(data, report, *report.pop("_synth38"))
+        amount48 = report.pop("_fx48", 0)
+        if selected and amount48 and 4 not in data.get("pinned", []) and "4" in used:
+            times = {}
+            for section in report["sections"]:
+                tick = (section["first_bar"] - 1) * 1920
+                if section["name"] == "Drop" and tick >= 1920:
+                    times.update({tick - 1920: 0, tick - 40: amount48, tick: 0})
+            if times:
+                curves = data["tracks"][4].setdefault("curves", {})
+                curves["rise"] = [dict(tick=t, value=v) for t, v in sorted(times.items())]
+                curves["reverse48"] = [dict(tick=0, value=0.64 * amount48)]
+                curves["impact48"] = [dict(tick=0, value=0.74 * amount48)]
         report["sound29"] = dict(
             samples=used, bass=mix.get("5", {}).get("instrument"), personal=net is not None
         )

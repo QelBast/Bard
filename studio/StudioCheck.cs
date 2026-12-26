@@ -75,6 +75,15 @@ static class StudioCheck
             }
             return;
         }
+        var track48 = Path.Combine(Backend.Root, "runs", "audio48", "trap", "48", "track.bard");
+        if (File.Exists(track48))
+        {
+            var test48 = Song.Load(track48);
+            var saved48 = Path.Combine(dir, "sample48.bard");
+            test48.Save(saved48);
+            var copy48 = Song.Load(saved48);
+            Check(copy48.Tracks[4].Curves.ContainsKey("reverse48") && copy48.Tracks[5].Curves.ContainsKey("sub48") && copy48.StudioMix[1].Sample!.Pcm.SequenceEqual(test48.StudioMix[1].Sample!.Pcm), "Sample 48 roundtrip");
+        }
         var track47 = Path.Combine(Backend.Root, "runs", "audio47", "dark-trap", "47", "track.bard");
         if (File.Exists(track47))
         {
@@ -107,6 +116,10 @@ static class StudioCheck
         var audioOptions = w.TranscriptionOptions("Dark Trap · 132 BPM.wav"); Pump();
         using (var frame = w.TranscriptionWindow!.CaptureRenderedFrame()!) frame.Save(Path.Combine(dir, "transcribe43.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
         w.TranscriptionWindow!.Close(false); Pump(); Check(audioOptions.IsCompleted, "Audio options");
+        var sampleTask = w.BassDesigner(11); Pump();
+        w.SynthTabs!.SelectedIndex = 3; Pump();
+        using (var frame = w.BassWindow!.CaptureRenderedFrame()!) frame.Save(Path.Combine(dir, "samples48.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        w.BassWindow!.Close(); Pump(); Check(sampleTask.IsCompleted, "Sample settings");
         var bassTask = w.BassDesigner(6); Pump();
         using (var frame = w.BassWindow!.CaptureRenderedFrame()!) frame.Save(Path.Combine(dir, "sound37.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
         w.SynthTabs!.SelectedIndex = 1; Pump();

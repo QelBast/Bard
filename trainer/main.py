@@ -34,6 +34,7 @@ MODELS = {
     "stem44": "Стемы в MIDI · CUDA",
     "transcribe43": "Аудио в MIDI · папка",
     "transfer43": "Trap · дообучить ритм и ударные",
+    "sample48": "Семплы · подбор ударных",
     "melody47": "Melody & Sound · 16 тактов",
     "genre46": "Genre Composer · 4 такта",
     "trap42": "Trap · обучение с нуля",
@@ -75,7 +76,29 @@ class Job:
             self.args += ["--out"]
         self.args += [str(self.weights), "--device", device, "--epochs", str(epochs)]
         self.state = dict(model=model, device=device, epochs=epochs)
-        if model in ("stem44", "refine45"):
+        if model == "sample48":
+            if genre and genre not in TRAP_KEYS:
+                raise ValueError("Выберите жанр Trap")
+            self.weights = self.folder / "kit.bardsamples"
+            self.args = [
+                str(self.exe),
+                "-u",
+                "-m",
+                "trainer.sample48",
+                "--out",
+                str(self.weights),
+                "--device",
+                device,
+                "--epochs",
+                str(epochs),
+            ]
+            self.state.update(genre=genre or "dark-trap")
+            if dataset:
+                if not Path(dataset).is_dir():
+                    raise ValueError("Укажите папку жанров")
+                self.args += ["--dataset", str(Path(dataset).resolve())]
+                self.state.update(dataset=str(Path(dataset).resolve()))
+        elif model in ("stem44", "refine45"):
             if not dataset or not Path(dataset).exists():
                 raise ValueError("Выберите аудиофайл или папку")
             if not 1 <= cache_mib <= 1048576 or not 1 <= cache_days <= 3650:
@@ -269,7 +292,9 @@ class Job:
             "--arranger",
             str(self.weights) if self.model == "arrangement" else "runs/arrangement-v2-final.pt",
         ]
-        if self.model == "expression39":
+        if self.model == "sample48":
+            cmd += ["--sample-model", str(self.weights)]
+        elif self.model == "expression39":
             cmd += ["--expression-profile", str(self.weights)]
         elif self.model == "drop36":
             cmd += ["--drop-profile", str(self.weights), "--drop-mode", "dialog"]
@@ -426,12 +451,13 @@ def desktop():
         elif list(MODELS)[model.current()] == "transfer43":
             desc.set("4 папки MIDI + data/43")
             epochs.set(40)
-        elif list(MODELS)[model.current()] in ("genre46", "melody47"):
+        elif list(MODELS)[model.current()] in ("genre46", "melody47", "sample48"):
             genre.config(values=[GENRES[k] for k in TRAP_KEYS])
             genre.current(1)
             genre.pack(side="left")
-            desc.set("4 жанра · выбор для пробы")
-            epochs.set(40)
+            samples = list(MODELS)[model.current()] == "sample48"
+            desc.set("Банк Bard + свои WAV" if samples else "4 жанра · выбор для пробы")
+            epochs.set(70 if samples else 40)
         elif list(MODELS)[model.current()] == "trap42":
             desc.set("4 папки MIDI · Trap")
             epochs.set(65)
@@ -445,6 +471,7 @@ def desktop():
         key = list(MODELS)[model.current()]
         if key in (
             "trap42",
+            "sample48",
             "genre46",
             "melody47",
             "transcribe43",
@@ -476,6 +503,14 @@ def desktop():
             messagebox.showerror("Корпус", str(e))
 
     def choose_midi():
+        if list(MODELS)[model.current()] == "sample48":
+            folder = filedialog.askdirectory(
+                title="WAV до 2 секунд · жанр / kick, snare, hat или perc"
+            )
+            if folder:
+                data.set(folder)
+                desc.set("Семплы · " + Path(folder).name[:18])
+            return
         if list(MODELS)[model.current()] == "dataset45":
             folder = filedialog.askdirectory(
                 title="Проверенные MIDI или .bard в папках trap, dark-trap, hard-trap, trap-metal"
@@ -615,6 +650,11 @@ def desktop():
                     else "Проверьте dataset.json · мало примеров"
                 )
             )
+        if job.model == "sample48" and job.state["status"] == "ready":
+            m = json.loads(job.weights.read_bytes())["metrics"]
+            state.set(
+                f"Свои WAV · {m['custom']}    Роль · {m['role']:.1%}    Жанр · {m['genre']:.1%}    kit.bardsamples"
+            )
         if job.model in ("genre46", "melody47") and job.state["status"] == "ready":
             metrics = json.loads(job.weights.read_bytes())["metrics"]
             state.set(
@@ -634,7 +674,10 @@ def desktop():
         nonlocal job, preview
         try:
             if sample:
-                if job.model in ("genre46", "melody47") and list(MODELS)[model.current()] in (
+                if job.model in ("genre46", "melody47", "sample48") and list(MODELS)[
+                    model.current()
+                ] in (
+                    "sample48",
                     "genre46",
                     "melody47",
                 ):
@@ -648,7 +691,7 @@ def desktop():
                     data.get(),
                     (
                         TRAP_KEYS
-                        if list(MODELS)[model.current()] in ("genre46", "melody47")
+                        if list(MODELS)[model.current()] in ("genre46", "melody47", "sample48")
                         else list(GENRES)
                     )[genre.current()],
                     int(cache_size.get())

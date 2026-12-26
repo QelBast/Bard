@@ -93,12 +93,25 @@ class Channel:
             for k, points in settings.get("curves", {}).items()
             if points
         }
+        self.drops48 = []
+        if "rise" in self.curves and "impact48" in self.curves:
+            ticks, levels = self.curves["rise"]
+            self.drops48 = [
+                round(ticks[i] * self.factor)
+                for i in range(1, len(ticks))
+                if levels[i - 1] > 0 and levels[i] == 0
+            ]
         self.patch38 = (
             synth38.profile(self.curves)
             if self.role in synth38.PATCHES and settings.get("instrument", "auto") == "auto"
             else None
         )
-        if self.patch38 and not getattr(self, "room38", None):
+        self.drum_room = (
+            self.role == "drums"
+            and "room48" in self.curves
+            and settings.get("instrument") == "sample"
+        )
+        if (self.patch38 or self.drum_room) and not getattr(self, "room38", None):
             from pedalboard import Reverb
 
             self.room38 = Reverb(
@@ -108,7 +121,7 @@ class Channel:
                 dry_level=0,
                 width=1,
             )
-        elif not self.patch38:
+        elif not self.patch38 and not self.drum_room:
             self.room38 = None
         self.bend39 = (
             expression39.phase_curve(self.curves["bend39"]) if "bend39" in self.curves else None
@@ -410,6 +423,8 @@ class Channel:
                     ]
                 else:
                     motion, drive = macro("motion", 0.6), macro("drive", 0.24)
+            sub48 = value("sub48") if bass and "sub48" in self.curves else None
+            clean = np.zeros_like(mono) if sub48 is not None else None
             for a, b, note in active:
                 lo, hi = max(start, a), min(end, b + int(self.rate * (0.04 if bass else 0.46)))
                 if lo >= hi:
@@ -454,10 +469,21 @@ class Channel:
                     signal = voice(
                         preset, note, t, (b - a) / self.rate, rng, self.bent_time(a, b, lo, hi)
                     )
+                if clean is not None:
+                    hz = 440 * 2 ** ((note.pitch - 69) / 12)
+                    while hz > 72:
+                        hz *= 0.5
+                    env = np.minimum(1, 160 * t) * np.clip(1 - (t - (b - a) / self.rate) * 25, 0, 1)
+                    phase = hz * t
+                    if preset == "808" and note.pitch <= 37:
+                        phase += hz * 0.037 * (1 - np.exp(-65 * t))
+                    clean[region] += np.sin(2 * np.pi * phase) * env * (note.velocity / 127)
                 mono[region] += signal * (note.velocity / 127)
             if bass and "edge47" in self.curves:
                 edge = value("edge47")
                 mono = mono * (1 - 0.56 * edge) + 0.38 * edge * np.tanh(mono * (1 + 5 * edge))
+            if clean is not None:
+                mono = 0.84 * mono + 0.51 * sub48 * clean
             stereo = np.stack([mono, mono])
         if stereo.shape[-1] != length:
             stereo = fit(stereo, length)
@@ -470,6 +496,25 @@ class Channel:
                 shimmer = np.sin(phase + 0.6 * np.sin(phase * 1.47))
                 noise = np.mod(np.sin((start + np.arange(length)) * 13.147) * 8912.34, 1) - 0.5
                 stereo += ((0.085 * shimmer + 0.18 * noise) * rise**2)[None, :]
+        for drop in self.drops48:
+            if start > drop + self.rate or end < drop - self.rate * 2:
+                continue
+            frames = np.arange(start, end) - drop
+            t = np.maximum(frames, 0) / self.rate
+            impact = np.sin(2 * np.pi * (47 * t + 2.5 * (1 - np.exp(-52 * t)))) * np.exp(-8 * t)
+            impact *= np.minimum(1, t * 600) * np.clip((1 - t) * 20, 0, 1)
+            stereo += 0.46 * value("impact48") * impact
+            if self.sample is not None and "reverse48" in self.curves:
+                idx = np.floor(-frames * 44100 / self.rate).astype(int)
+                mask = (frames < 0) & (idx < self.sample.shape[1])
+                if mask.any():
+                    rev = self.sample[:, idx[mask]] * np.minimum(
+                        1, -frames[mask] / (0.004 * self.rate)
+                    )
+                    stereo[:, mask] += 0.81 * rev * value("reverse48")[mask]
+        if self.drum_room:
+            wet = self.room38(stereo, self.rate, buffer_size=BLOCK, reset=self.reset)
+            stereo += wet * value("room48")
         if self.processor is not None:
             stereo = self.processor(stereo, self.rate, buffer_size=BLOCK, reset=self.reset)
         # Circular buffer with a single tempo-synchronised tap.
