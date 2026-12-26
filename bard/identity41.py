@@ -84,6 +84,15 @@ def shape(song, report, key, seed, amount, pinned, manual, lines=None):
                             range(48 + pc, 85, 12),
                             key=lambda v: abs(v - (0.75 * target + 0.25 * pitch)),
                         )
+                    if report.get("_develop47") and offsets:
+                        # Lift the response, then land on a lower tonic at the cadence.
+                        answer_bar = bar % 8 in (5, 6)
+                        if answer_bar and j == len(steps) - 1 and pitch <= 69:
+                            pitch += 12
+                        if bar % 8 == 7 and pitch >= 72:
+                            pitch -= 12
+                        if key == "dark-trap" and j == 0:
+                            length = min(120 * (until - pos) - 12, 520)
                     tick = start + pos * 120
                     out.append(
                         replace(

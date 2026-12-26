@@ -87,6 +87,22 @@ def design(data, report, mode, width, space, profile, amount):
             curves["decay41"] = [dict(tick=0, value=envelope / 12)]
         curves["width38"] = [dict(tick=0, value=width / 100)]
         curves["space38"] = [dict(tick=0, value=space / 100)]
+        melody = report.get("melody47")
+        if melody and role == "lead" and mode == "auto" and not personal and not melody["manual"]:
+            for j, key in enumerate(("bell47", "grit47")):
+                curves[key] = [
+                    dict(tick=1920 * k, value=round(color[j], 5))
+                    for k, color in enumerate(melody["colors"])
+                ]
+            curves.pop("drive42", None)
+            curves["decay41"] = [
+                dict(
+                    tick=0,
+                    value={"trap": 0.34, "dark-trap": 0.18, "hard-trap": 0.36, "trap-metal": 0.25}[
+                        genre
+                    ],
+                )
+            ]
         used[role] = "reference" if personal else mode
     report["synth38"] = dict(voices=used, width=width, space=space)
 
@@ -107,7 +123,9 @@ def table(partials, limit):
     return (x / (np.sqrt(np.mean(x * x)) * 1.5)).astype("f")
 
 
-def voice(role, partials, pitch, t, duration, rate, width, elapsed=None, drive=0):
+def voice(
+    role, partials, pitch, t, duration, rate, width, elapsed=None, drive=0, bell=None, grit=None
+):
     _, _, attack, decay, release, gain, cents = PATCHES[role]
     hz = 440 * 2 ** ((pitch - 69) / 12)
     tab = table(partials, max(1, min(17, int((0.47 if elapsed is None else 0.415) * rate / hz))))
@@ -126,6 +144,22 @@ def voice(role, partials, pitch, t, duration, rate, width, elapsed=None, drive=0
         * np.exp(-decay * t)
         * np.clip(1 - (t - duration) / release, 0, 1)
     )
+    if role == "lead" and bell is not None:
+        # A struck tine: the upper partial decays faster than the fundamental.
+        chime = np.sin(
+            2 * np.pi * cycle * 2.71 + 0.7 * np.exp(-21 * t) * np.sin(2 * np.pi * cycle * 1.41)
+        )
+        chime = chime * np.exp(-6 * t) + 0.44 * np.sin(2 * np.pi * cycle * 4.18) * np.exp(-14 * t)
+        mid = mid * (1 - 0.38 * bell) + bell * (0.54 * chime + 0.36 * np.sin(2 * np.pi * cycle))
+        side += 0.16 * bell * chime * width
+    if role == "lead" and grit is not None:
+        # Two slightly detuned strings, a fifth and a short pick transient.
+        strings = lookup(tab, 0.5 * cycle) + 0.59 * lookup(tab, 0.74915 * cycle)
+        pick = np.sin(2 * np.pi * cycle * 3.02) * np.exp(-65 * t)
+        crunch = 0.82 * np.tanh((1 + 3 * grit) * (strings + 0.48 * mid + 0.36 * pick))
+        mid = (1 - grit) * mid + grit * crunch
+        side += 0.35 * width * grit * (lookup(tab, 0.502 * cycle) - lookup(tab, 0.498 * cycle))
+        env *= np.exp(-4 * grit * t)
     if role == "lead" and drive:
         if drive < 0.35:
             # A short inharmonic bell transient above the dark pluck.

@@ -75,6 +75,15 @@ static class StudioCheck
             }
             return;
         }
+        var track47 = Path.Combine(Backend.Root, "runs", "audio47", "dark-trap", "47", "track.bard");
+        if (File.Exists(track47))
+        {
+            var song47 = Song.Load(track47);
+            var saved47 = Path.Combine(dir, "melody47.bard");
+            song47.Save(saved47);
+            var loaded47 = Song.Load(saved47);
+            Check(loaded47.Tracks[8].Curves["bell47"].Length == 64 && loaded47.Tracks[8].Curves["grit47"].Length == 64 && loaded47.Tracks[5].Curves["edge47"].Length == 64, "Melody and Sound automation");
+        }
         var probe44 = Path.Combine(Backend.Root, "runs", "training", "final45", "projects", "hard-trap.wav", "track.bard");
         if (!File.Exists(probe44))
         {

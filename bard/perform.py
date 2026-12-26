@@ -147,6 +147,16 @@ def render(project, report, directory, feel, swing, sound):
                         controls=controls,
                     )
                 mix.setdefault("5", {})["instrument"] = preset
+                if (
+                    report.get("melody47")
+                    and not override
+                    and preset in ("808", "growl")
+                    and net is None
+                ):
+                    curves["edge47"] = [
+                        dict(tick=k * 1920, value=round(color[2], 5))
+                        for k, color in enumerate(report["melody47"]["colors"])
+                    ]
                 data["tracks"][5]["curves"] = curves
         for index, curves39 in expression.items():
             data["tracks"][index].setdefault("curves", {}).update(curves39)

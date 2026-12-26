@@ -62,6 +62,10 @@ public partial class MainWindow
         var entries = new List<(string key, string label)> { ("level", "Громкость"), ("pan", "Панорама"), ("echo", "Эхо") };
         if (session.Part.Role == "lead" && session.Part.Curves.ContainsKey("tone38_2")) entries.AddRange([("bend39", "Pitch Bend · центр 50 %"), ("expression39", "Экспрессия · CC11")]);
         if (session.Part.Curves.ContainsKey("tone38_2") && session.Mix(session.Index).Instrument == "auto") entries.AddRange([("width38", "Стереоширина"), ("space38", "Реверберация")]);
+        if (session.Part.Curves.ContainsKey("bell47") && session.Mix(session.Index).Instrument == "auto")
+            entries.AddRange([("bell47", "Лид · Звон"), ("grit47", "Лид · Перегруз")]);
+        if (session.Part.Curves.ContainsKey("edge47") && session.Mix(session.Index).Instrument is "808" or "growl")
+            entries.Add(("edge47", "Бас · Перегруз"));
         if (session.Part.Curves.ContainsKey("resynth") && session.Mix(session.Index).Instrument == "neural") entries.Add(("resynth", "Ресинтез баса"));
         if (session.Part.Role == "drums") entries.Add(("rise", "Подъём перед дропом"));
         if (session.Part.Role == "bass" || session.Mix(session.Index).Instrument is "neural" or "growl" or "808" or "reese" or "wobble" or "sub")

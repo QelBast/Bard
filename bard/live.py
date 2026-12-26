@@ -353,6 +353,8 @@ class Channel:
         elif self.patch38:
             stereo = np.zeros((2, length), dtype="f")
             width = value("width38") if "width38" in self.curves else np.full(length, 0.72)
+            bell = value("bell47") if "bell47" in self.curves else None
+            grit = value("grit47") if "grit47" in self.curves else None
             release = synth38.PATCHES[self.role][4]
             for a, b, note in active:
                 lo, hi = max(a, start), min(end, b + round(self.rate * release))
@@ -375,6 +377,8 @@ class Channel:
                         width[region],
                         elapsed,
                         self.curves["drive42"][1, 0] if "drive42" in self.curves else 0,
+                        bell[region] if bell is not None else None,
+                        grit[region] if grit is not None else None,
                     )
                     * gain
                 )
@@ -451,6 +455,9 @@ class Channel:
                         preset, note, t, (b - a) / self.rate, rng, self.bent_time(a, b, lo, hi)
                     )
                 mono[region] += signal * (note.velocity / 127)
+            if bass and "edge47" in self.curves:
+                edge = value("edge47")
+                mono = mono * (1 - 0.56 * edge) + 0.38 * edge * np.tanh(mono * (1 + 5 * edge))
             stereo = np.stack([mono, mono])
         if stereo.shape[-1] != length:
             stereo = fit(stereo, length)

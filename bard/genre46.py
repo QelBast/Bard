@@ -10,6 +10,8 @@ from .trap42 import KEYS
 
 DEFAULT = Path(__file__).with_name("genre46.bardtrap")
 SCHEMA = "bard.genre/2"
+MELODY = "bard.melody/1"
+CURRENT = DEFAULT.with_name("melody47.bardtrap")
 SHAPES = [(40, 112), (40,), (96, 168), (96,), (4, 12, 96), (4, 96, 12), (480, 96), (480,)]
 
 
@@ -20,21 +22,29 @@ def summary(hits, tones):
     ].astype("f")
 
 
-def context(history, b, strong, previous, ending, next_strong):
-    x = np.zeros(456, dtype="f")
-    for i, row in enumerate(reversed(history[-4:])):
+def context(history, b, strong, previous, ending, next_strong, depth=4):
+    size = 112 * depth
+    x = np.zeros(size + 8, dtype="f")
+    for i, row in enumerate(reversed(history[-depth:])):
         x[112 * i : 112 * (i + 1)] = row
-    x[448 + b % 4] = 1
+    x[size + b % 4] = 1
     x[-4:] = [strong, previous, ending, next_strong]
     return x
 
 
 class Model:
+    depth = 4
+
     def __init__(self, obj):
-        if obj["schema"] != SCHEMA or obj.get("genres") != list(KEYS):
+        if obj["schema"] == MELODY:
+            self.depth = 16
+        if obj["schema"] not in (SCHEMA, MELODY) or obj.get("genres") != list(KEYS):
             raise ValueError("Неверная модель Genre Composer")
         self.params = [np.asarray(t, dtype="f") for t in obj["params"]]
-        if [t.shape for t in self.params] != SHAPES or any(
+        expected = (
+            SHAPES if self.depth == 4 else [*SHAPES[:2], (96, 648), *SHAPES[3:6], (483, 96), (483,)]
+        )
+        if [t.shape for t in self.params] != expected or any(
             not np.isfinite(t).all() or abs(t).max() > 100 for t in self.params
         ):
             raise ValueError("Проверьте веса Genre Composer")
@@ -42,13 +52,17 @@ class Model:
 
     def predict(self, x, genre):
         w, b, h, c, u, v, o, d = self.params
-        state = np.maximum(0, x[:448].reshape(4, 112) @ w.T + b)
-        shared = np.tanh(np.einsum("ij,j->i", h, np.r_[state.ravel(), x[448:]]) + c)
+        state = np.maximum(0, x[:-8].reshape(self.depth, 112) @ w.T + b)
+        shared = np.tanh(np.einsum("ij,j->i", h, np.r_[state.ravel(), x[-8:]]) + c)
         adapted = shared + v[genre] @ np.tanh(u[genre] @ shared)
         logits = np.einsum("ij,j->i", o, adapted) + d
-        return 1 / (1 + np.exp(-np.clip(logits[:288], -40, 40))).reshape(6, 48), logits[
-            288:
-        ].reshape(16, 12)
+        result = (
+            1 / (1 + np.exp(-np.clip(logits[:288], -40, 40))).reshape(6, 48),
+            logits[288:480].reshape(16, 12),
+        )
+        if self.depth == 16:
+            return (*result, 1 / (1 + np.exp(-np.clip(logits[480:], -40, 40))))
+        return result
 
 
 def load(path=DEFAULT):
@@ -73,6 +87,9 @@ class Player(trap42.Player):
         self.transitions = 0
         self.replaced = 0
         self.patterns = []
+        self.colors = []
+        self.themes = {}
+        self.recalls = 0
 
     def compose(self, name, b, count, returning, next_name):
         active = name in ("Drop", "Chorus")
@@ -80,8 +97,12 @@ class Player(trap42.Player):
         after = next_name in ("Drop", "Chorus") if ending else active
         if ending and active != after:
             self.transitions += 1
-        x = context(self.history, b, active, self.previous, b % 4 == 3 or ending, after)
-        probs, tones = self.layers.predict(x, KEYS.index(self.key))
+        x = context(
+            self.history, b, active, self.previous, b % 4 == 3 or ending, after, self.layers.depth
+        )
+        probs, tones, *color = self.layers.predict(x, KEYS.index(self.key))
+        if color:
+            self.colors.append(color[0].tolist())
         self.previous = active
         choices = []
         for attempt in range(4):
@@ -104,6 +125,20 @@ class Player(trap42.Player):
         if pattern != choices[0][1]:
             self.replaced += 1
         self.patterns.append(pattern)
+        if color and name in ("Verse", "Chorus", "Drop"):
+            # Recall two bars of the opening phrase over the current bass root.
+            if b % 8 < 2 and b % 2 in self.themes:
+                anchor = self.themes[b % 2]
+                tail = [pair for pair in line if pair[0] >= 10]
+                line = [pair for pair in anchor if pair[0] < 10] + tail
+                self.recalls += 1
+            elif b < 2 and line:
+                self.themes.setdefault(b, tuple(line))
+            if b % 4 == 3 and line:
+                line = [(j, p) for j, p in line if j < 13]
+                if line:
+                    j, _ = line[-1]
+                    line[-1] = (j, 0 if ending else 7)
         self.lines.append(line)
         self.remember(lanes, line)
         return lanes
@@ -119,4 +154,4 @@ class Player(trap42.Player):
         if update:
             self.history.pop()
         self.history.append(summary(hits, tones))
-        self.history = self.history[-4:]
+        self.history = self.history[-self.layers.depth :]

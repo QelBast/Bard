@@ -48,6 +48,8 @@ def check(root, generate=False, render=False):
                 ]
                 if version == "45":
                     cmd += ["--trap-model", "bard/trap43.bardtrap"]
+                else:
+                    cmd += ["--legacy46"]
                 subprocess.run(cmd, check=True)
             report = json.loads((out / "arrangement.json").read_text(encoding="utf8"))
             assert ("genre46" in report) == (version == "46")

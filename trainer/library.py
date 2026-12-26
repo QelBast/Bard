@@ -74,7 +74,7 @@ def publish(folder, library, amount=1.0, base=None, mix=None):
         raise ValueError("Откройте projects → track.bard в Studio.")
     if model == "transcribe43":
         raise ValueError("Откройте папку midi в результатах запуска.")
-    if model in ("trap42", "transfer43", "genre46"):
+    if model in ("trap42", "transfer43", "genre46", "melody47"):
         raise ValueError(
             "В Studio выберите жанр Trap, откройте «Звук» → «Сеть Trap…» и выберите model.bardtrap."
         )

@@ -730,6 +730,7 @@ def main():
     parser.add_argument("--bass-duck", type=int, default=60)
     parser.add_argument("--bass-lfo", type=int, choices=(0, 1, 2, 4), default=0)
     parser.add_argument("--trap-model", type=Path)
+    parser.add_argument("--legacy46", action="store_true")
     parser.add_argument("--genre-adapter", type=Path)
     parser.add_argument("--genre-strength", type=int, default=75)
     parser.add_argument("--bass-gate", type=int, default=100)
@@ -811,7 +812,7 @@ def main():
     if a.trap_model and a.genre not in trap42.KEYS:
         parser.error("Trap model requires a Trap genre")
     trap_layers = (
-        genre46.load(a.trap_model or genre46.DEFAULT)
+        genre46.load(a.trap_model or (genre46.DEFAULT if a.legacy46 else genre46.CURRENT))
         if a.genre in trap42.KEYS and not a.context
         else None
     )
@@ -972,6 +973,8 @@ def main():
             if not context:
                 from .identity41 import shape
 
+                if getattr(player, "colors", None):
+                    report["_develop47"] = True
                 shape(
                     song,
                     report,
@@ -982,16 +985,21 @@ def main():
                     bool(manual),
                     player.lines if player else None,
                 )
+                report.pop("_develop47", None)
                 if player:
                     report["kit43"] = player.kit
                     report["trap42"] = dict(bars=len(player.lines), custom=bool(a.trap_model))
                     if isinstance(player, genre46.Player):
                         report["genre46"] = dict(
                             adapter=a.genre,
-                            history=4,
+                            history=player.layers.depth,
                             transitions=player.transitions,
                             reselected=player.replaced,
                         )
+                        if player.colors:
+                            report["melody47"] = dict(
+                                recalls=player.recalls, colors=player.colors, manual=bool(manual)
+                            )
                     ensemble.stats.pop("player42", None)
             report["_synth35"] = (
                 references.get("bass35") if references else None,
