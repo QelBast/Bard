@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AvaloniaTelemetryEnabled>false</AvaloniaTelemetryEnabled>
+    <NuGetAudit>false</NuGetAudit>
+    <Version>4.2.0</Version>
+    <AssemblyName>BardStudio</AssemblyName>
+    <RootNamespace>BardStudio</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../bard/genres.json" LogicalName="genres.json" />
+    <EmbeddedResource Include="assistant.json" LogicalName="assistant.json" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Headless" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
+    <Content Include="../runs/Trap42/track.bard" Condition="Exists('../runs/Trap42/track.bard')" Link="Demo.bard" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

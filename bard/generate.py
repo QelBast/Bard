@@ -1,0 +1,258 @@
+"""Constrained quartet sampler for the causal Bard Small ONNX checkpoint."""
+
+import argparse
+import json
+import time
+from copy import deepcopy
+from pathlib import Path
+
+import numpy as np
+
+from .core import Note, Project, Track
+from .tokens import FIELDS, NOTE, VOCAB, encode, example, row
+
+# Voice ranges are deliberately narrower than the instruments' playable ranges.
+PARTS = {
+    1: ("Violin I", 40, 67, 84),
+    2: ("Violin II", 40, 60, 74),
+    3: ("Viola", 41, 50, 65),
+    4: ("Cello", 42, 38, 53),
+}
+# Pitch classes, root first. A short harmonic plan, independent of the training set.
+HARMONY = (
+    (2, 5, 9),
+    (10, 2, 5),
+    (5, 9, 0),
+    (0, 4, 7),
+    (7, 10, 2),
+    (10, 2, 5),
+    (9, 1, 4, 7),
+    (2, 5, 9),
+)
+DENSITY = {"sparse": (24, 48, 72, 96), "normal": (12, 24, 36, 48), "busy": (6, 12, 18, 24)}
+
+
+def quartet(count, bpm):
+    if not 1 <= count <= 64 or not 30 <= bpm <= 240:
+        raise ValueError("Expected 1–64 bars and 30–240 BPM")
+    tracks = [
+        Track(
+            "Conductor",
+            events=[
+                dict(type="set_tempo", time=0, tempo=round(60000000 / bpm)),
+                dict(type="time_signature", time=0, numerator=4, denominator=4),
+            ],
+        )
+    ]
+    for i, (name, program, _, _) in PARTS.items():
+        tracks.append(
+            Track(
+                name,
+                events=[dict(type="program_change", time=0, program=program, channel=i - 1)],
+                end=1920 * count,
+            )
+        )
+    return Project(480, tracks)
+
+
+class Engine:
+    def __init__(self, path, threads=2):
+        import onnxruntime as ort
+
+        meta = json.loads(path.with_suffix(".json").read_text())
+        if list(meta["vocab"].items()) != list(VOCAB.items()):
+            raise ValueError("Incompatible vocabulary")
+        self.names = meta["outputs"]
+        self.ends = np.cumsum([VOCAB[k] for k in self.names])[:-1]
+        opts = ort.SessionOptions()
+        from .cpu import threads as cpu_threads
+        opts.intra_op_num_threads = cpu_threads(threads)
+        self.session = ort.InferenceSession(str(path), opts, providers=["CPUExecutionProvider"])
+        self.cache = np.zeros(self.session.get_inputs()[2].shape, dtype=np.float32)
+        self.reset()
+
+    def reset(self):
+        self.cache.fill(0)
+        self.index = 0
+
+    def push(self, token):
+        i = self.index
+        if i >= self.cache.shape[-2]:
+            raise ValueError("Context full. Export a model with a larger --capacity.")
+        scores, kv = self.session.run(
+            None,
+            dict(
+                event=np.array([[token]], np.int32),
+                position=np.array([i], np.int32),
+                cache=self.cache,
+            ),
+        )
+        self.cache[:, :, :, :, i : i + 1, :] = kv
+        self.index += 1
+        return dict(zip(self.names, np.split(scores[0, 0], self.ends), strict=True))
+
+
+class Sampler:
+    def __init__(self, seed, temperature, top_k, top_p):
+        if not 0.01 <= temperature <= 10 or top_k < 1 or not 0 < top_p <= 1:
+            raise ValueError("Invalid sampling parameters")
+        self.rng = np.random.default_rng(seed)
+        self.temperature, self.k, self.p = temperature, top_k, top_p
+
+    def draw(self, logits, choices, prior):
+        ids = np.asarray(choices)
+        scores = (logits[ids + 1] + np.asarray(prior)) / self.temperature
+        order = np.argsort(-scores)[: self.k]
+        weights = np.exp(scores[order] - scores[order[0]])
+        weights /= weights.sum()
+        weights[np.cumsum(weights) - weights >= self.p] = 0
+        return int(self.rng.choice(ids[order], p=weights / weights.sum()))
+
+
+def choose_pitch(logits, sampler, part, chord, prev, others, downbeat):
+    _, _, low, high = PARTS[part]
+    pitches = [p for p in range(low, high + 1) if p % 12 in chord]
+    if part == 4 and downbeat:
+        pitches = [p for p in pitches if p % 12 == chord[0]]
+
+    def score(p):
+        cost = 0.12 * abs(p - prev) + (1.4 if p == prev else 0)
+        for voice, q in others.items():
+            if (part - voice) * (p - q) >= 0:
+                cost += 5
+            if p % 12 == q % 12:
+                cost += 1.25
+        return -cost
+
+    return sampler.draw(logits, pitches, [score(p) for p in pitches])
+
+
+def generate(source, engine, sampler, parts, start, stop, density):
+    """Only replace attacks in [start,stop). Retain notes held across its left edge."""
+    bars = source.bars()
+    if not parts or not set(parts) <= PARTS.keys() or not 0 <= start < stop < len(bars):
+        raise ValueError("Invalid selection")
+    if (
+        source.ppq != 480
+        or len(source.tracks) != 5
+        or any(b - a != 1920 for a, b in zip(bars, bars[1:]))
+    ):
+        raise ValueError("Expected a Bard quartet in 4/4 at 480 PPQ")
+    for i, (name, _, _, _) in PARTS.items():
+        if source.tracks[i].name != name:
+            raise ValueError("Use a quartet generated by Bard")
+    result = deepcopy(source)
+    for i in parts:
+        track = result.tracks[i]
+        track.notes = [n for n in track.notes if not bars[start] <= n.start < bars[stop]]
+    for first in range(start // 4 * 4, stop, 4):
+        last = min(first + 4, len(bars) - 1)
+        left, right = max(first, start), min(last, stop)
+        hidden = {(b, i) for b in range(left, right) for i in parts}
+        context, _ = example(result, bars, encode(result, bars), first, last, hidden)
+        engine.reset()
+        for item in context:
+            engine.push(item)
+        scores = engine.push([0] * len(FIELDS))
+        for b in range(left, right):
+            chord = HARMONY[-1] if b == len(bars) - 2 else HARMONY[b % len(HARMONY)]
+            cursor = {}
+            prev = {}
+            for i in sorted(parts):
+                past = [n for n in result.tracks[i].notes if n.start < bars[b]]
+                prev[i] = past[-1].pitch if past else sum(PARTS[i][2:]) // 2
+                cursor[i] = max([0] + [(n.end - bars[b] + 19) // 20 for n in past])
+            while min(cursor.values()) < 96:
+                pos, i = min((v, k) for k, v in cursor.items())
+                tick = bars[b] + 20 * pos
+                others = {
+                    j: n.pitch
+                    for j in PARTS
+                    if j != i
+                    for n in result.tracks[j].notes
+                    if n.start <= tick < n.end
+                }
+                pitch = choose_pitch(scores["pitch"], sampler, i, chord, prev[i], others, pos == 0)
+                choices = DENSITY[density]
+                if i == 4:
+                    choices = tuple(min(96, 2 * v) for v in choices)
+                options = sorted({min(96 - pos, d) for d in choices})
+                duration = sampler.draw(scores["duration"], options, [0] * len(options))
+                if b == len(bars) - 2 and pos >= 48:
+                    duration = 96 - pos
+                # Velocity ids are direct, unlike pitch and duration which reserve id zero.
+                velocity = 1 + sampler.draw(scores["velocity"], range(57, 100), [0] * 43)
+                velocity += (-5, -2, 1, 3, 1, 5, 8, -4)[b % 8]
+                velocity = min(127, velocity + (5 if pos == 0 else 0) - (i - 1) * 2)
+                n = Note(tick, tick + duration * 20, pitch, velocity, i - 1)
+                result.tracks[i].notes.append(n)
+                prev[i] = pitch
+                cursor[i] += duration
+                token = row(
+                    NOTE,
+                    b - first,
+                    track=i + 1,
+                    channel=i,
+                    instrument=PARTS[i][1] + 1,
+                    pitch=pitch + 1,
+                    position=pos + 1,
+                    duration=duration + 1,
+                    velocity=velocity,
+                    role=1,
+                    attack_delta=11,
+                    end_delta=11,
+                )
+                if min(cursor.values()) < 96 or b + 1 < right:
+                    scores = engine.push(token)
+    for i in parts:
+        result.tracks[i].notes.sort()
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("model", type=Path)
+    parser.add_argument("output", type=Path, help="New output directory")
+    parser.add_argument("--source", type=Path)
+    parser.add_argument("--part", type=int, choices=list(PARTS))
+    parser.add_argument("--start", type=int, default=1, help="First bar, one-based")
+    parser.add_argument("--bars", type=int)
+    parser.add_argument("--bpm", type=int)
+    parser.add_argument("--density", choices=list(DENSITY), default="normal")
+    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--temperature", type=float, default=1.0)
+    parser.add_argument("--top-k", type=int, default=8)
+    parser.add_argument("--top-p", type=float, default=0.92)
+    a = parser.parse_args()
+    if a.output.exists():
+        parser.error("Choose a new output directory")
+    if a.source:
+        if not a.part or a.bpm is not None:
+            parser.error("Provide --part and keep the source tempo")
+        source = Project.load(a.source)
+        parts = [a.part]
+    else:
+        if a.part or a.start != 1:
+            parser.error("Selecting a region requires --source")
+        source = quartet(a.bars if a.bars is not None else 8, a.bpm if a.bpm is not None else 96)
+        parts = list(PARTS)
+    start = a.start - 1
+    stop = start + a.bars if a.bars is not None else len(source.bars()) - 1
+    sampler = Sampler(a.seed, a.temperature, a.top_k, a.top_p)
+    engine = Engine(a.model)
+    begin = time.perf_counter()
+    result = generate(source, engine, sampler, parts, start, stop, a.density)
+    report = dict(
+        vars(a),
+        seconds=time.perf_counter() - begin,
+        notes=[len(t.notes) for t in result.tracks[1:]],
+    )
+    a.output.mkdir(parents=True)
+    result.save(a.output / "quartet.bard")
+    result.midi(a.output / "quartet.mid")
+    (a.output / "generation.json").write_text(json.dumps(report, default=str, indent=2))
+    print(report)
+
+
+if __name__ == "__main__":
+    main()

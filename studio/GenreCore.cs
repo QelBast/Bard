@@ -1,0 +1,246 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Avalonia.Controls;
+using Avalonia.Platform.Storage;
+using static BardStudio.Palette;
+
+namespace BardStudio;
+
+public partial record Recipe
+{
+    record Profile(string id, string label, int default_bpm, string scale, string[]? aliases);
+    static readonly Profile[] Catalog = JsonSerializer.Deserialize<Profile[]>(typeof(Recipe).Assembly.GetManifestResourceStream("genres.json")!)!;
+    public static readonly string[] Genres = Catalog.Select(p => p.id).ToArray(), Labels = Catalog.Select(p => p.label).ToArray();
+    public static readonly int[] Tempos = Catalog.Select(p => p.default_bpm).ToArray();
+    internal static int GenreIndex(string text)
+    {
+        var s = Regex.Replace(text.ToLowerInvariant(), @"[\s-]+", " ");
+        HashSet<int> matches = [];
+        var aliases = Catalog.SelectMany((p, i) => (p.aliases ?? [p.label.ToLowerInvariant()]).Append(p.id.Replace('-', ' ')).Select(a => (a, i)))
+            .Concat(new (string a, int i)[] { ("риддим", 8), ("ридим", 8), ("riddim", 8), ("тех хаус", 4), ("тек хаус", 4), ("тэк хаус", 4), ("техно", 1), ("транс", 2), ("хаус", 0), ("house", 0), ("днб", 3) });
+        foreach (var (alias, index) in aliases.OrderByDescending(x => x.a.Length))
+            s = Regex.Replace(s, @"\b" + Regex.Escape(alias) + @"\b", _ => { matches.Add(index); return " "; });
+        if (Regex.IsMatch(s, @"драм.?н?.?б[еэ]йс|drum.?(&|and)?.?bass")) matches.Add(3);
+        if (matches.Count > 1 || Regex.IsMatch(s, @"\b(фонк|phonk|drift|дрифт|рэп|хардстайл|hardstyle)\b") || matches.Count == 0 && Regex.IsMatch(s, @"\b(жанр|genre)\s*[:=]"))
+            throw new ArgumentException("Уточните жанр в списке. Для фонка доступен Brazilian Phonk.");
+        return matches.SingleOrDefault(-1);
+    }
+}
+
+public partial class MainWindow
+{
+    readonly Dictionary<int, (int Gate, int Strength, string? File)> bassSettings = new();
+    readonly Dictionary<int, (int Preset, string? Folder)> kits = new();
+    readonly Dictionary<int, (int Depth, int Duck, int Speed)> synthSettings = new();
+    readonly Dictionary<int, (int Mode, int Power, string? Profile)> drops36 = new();
+    readonly Dictionary<int, (int Amount, int Kit)> sound37 = new();
+    readonly Dictionary<int, (int Mode, int Width, int Space)> synth38 = new();
+    readonly Dictionary<int, (int Power, int Glide, int Bend, string? Profile)> expr39 = new();
+    static readonly string[] SynthModes = ["auto", "warm", "bright", "classic"];
+    static readonly string[] KitIds = ["auto", "impact", "soft", "classic"];
+    static readonly string[] DropModes = ["auto", "dialog", "pulse", "flight", "off"];
+    static readonly string[] VoiceIds = ["", "wobble", "growl", "808", "reese", "sub", "fm"];
+    string? trapModel;
+    readonly Dictionary<int, int> trapInfluence = new();
+    internal string[] GenerationArgs(Recipe r, string path)
+    {
+        string[] trapArgs = r.Genre >= 10 && trapModel != null ? ["--trap-model", trapModel] : [];
+        if (!bassSettings.TryGetValue(r.Genre, out var x)) return [.. r.Arguments(path), .. trapArgs, .. ReferenceArgs()];
+        string[] adapter = x.File == null || x.Strength == 0 ? [] : ["--genre-adapter", x.File, "--genre-strength", x.Strength.ToString()];
+        var (preset, folder) = kits.GetValueOrDefault(r.Genre);
+        string[] voice = preset == 0 ? [] : ["--bass-voice", VoiceIds[preset]];
+        var (depth, duck, speed) = synthSettings.GetValueOrDefault(r.Genre, (100, 60, 0));
+        string[] synth = ["--bass-depth", depth.ToString(), "--bass-duck", duck.ToString(), "--bass-lfo", speed.ToString()];
+        string[] samples = folder == null ? [] : ["--kit-folder", folder];
+        var (mode, power, profile) = drops36[r.Genre];
+        string[] drop = ["--drop-mode", DropModes[mode], "--drop-strength", power.ToString()];
+        if (profile != null && mode != 4 && power > 0) drop = [.. drop, "--drop-profile", profile];
+        var (amount, kit) = sound37[r.Genre];
+        var (color, width, space) = synth38[r.Genre];
+        var art = expr39[r.Genre];
+        string[] expression = ["--articulation", art.Power.ToString(), "--glide", art.Glide.ToString(), "--bend", art.Bend.ToString()];
+        if (art.Profile != null && art.Power > 0) expression = [.. expression, "--expression-profile", art.Profile];
+        return [.. r.Arguments(path), .. trapArgs, .. expression, "--trap-influence", trapInfluence.GetValueOrDefault(r.Genre, 65).ToString(), "--synth-mode", SynthModes[color], "--synth-width", width.ToString(), "--synth-space", space.ToString(), "--resynth", amount.ToString(), "--drum-kit", KitIds[kit], .. drop, "--bass-gate", x.Gate.ToString(), .. adapter, .. voice, .. synth, .. samples, .. ReferenceArgs()];
+    }
+    internal TabControl? SynthTabs;
+    internal Window? BassWindow;
+    internal async Task BassDesigner(int index)
+    {
+        if (index < 0 || BassWindow != null) return;
+        string[] hints = ["Длинный саб и паузы перед ответом", "Короткие реплики и смена регистра", "Бас поддерживает синкопы бочки", "Повтор с перестановкой акцентов", "Общие атаки баса и аккордов", "Длинный 808, снейр на третью долю и триоли хай-хэта", "Редкие фразы, низкий 808 и длинные паузы", "Акцентная бочка, быстрые роллы и резкий лид", "Двойные удары, короткий бас и низкий рифф"];
+        var dlg = BassWindow = new Window { Title = "Звук", Width = 612, Height = index >= 5 ? 684 : 560, MinHeight = 440, MinWidth = 556, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        var (gate, strength, file) = bassSettings.GetValueOrDefault(index, (100, 75, (string?)null));
+        var panel = new StackPanel { Spacing = 3, Margin = new(0, 0, 10, 0) };
+        var (depth, duck, speed) = synthSettings.GetValueOrDefault(index, (100, 60, 0));
+        panel.Children.Add(Line("*,Auto", Txt(Recipe.Labels[index], 23, Text, true), Txt("BASS DESIGNER    /    4.2", 13, Mint, true)));
+        panel.Children.Add(Txt(index >= 5 ? hints[index - 5] : "Модуляция следует за ритмом баса и энергией секции.", 14, Muted));
+        Slider ControlRow(string title, int min, int max, int value)
+        {
+            var slider = new Slider { Minimum = min, Maximum = max, Value = value, TickFrequency = 1, IsSnapToTickEnabled = true, Height = 30 };
+            var label = Txt($"{value} %", 14, Mint, true);
+            slider.ValueChanged += (_, _) => label.Text = $"{slider.Value:0} %";
+            panel.Children.Add(Line("170,*,58", Txt(title, 14), slider, label));
+            return slider;
+        }
+        var (color, width, space) = synth38.GetValueOrDefault(index, (0, 72, 32));
+        var tones = List(["Авто · по партиям", "Тёплый", "Яркий", "Классика · 3.7"], color);
+        var bassPanel = panel;
+        panel = new StackPanel { Spacing = 12 };
+        var synthPanel = panel;
+        panel.Children.Add(Txt("Лид, пэд и стэбы", 23, Text, true));
+        panel.Children.Add(Txt("Настройки действуют при создании нового проекта.", 14, Muted));
+        panel.Children.Add(Line("170,*", Txt("Тембр", 14), tones));
+        var influence = ControlRow("Влияние Trap", 0, 100, trapInfluence.GetValueOrDefault(index, 65));
+        influence.IsEnabled = Recipe.Genres[index] != "trance";
+        var spread = ControlRow("Стереоширина", 0, 100, width);
+        var room = ControlRow("Реверберация", 0, 100, space);
+        void EnableSpace() => spread.IsEnabled = room.IsEnabled = tones.SelectedIndex != 3;
+        tones.SelectionChanged += (_, _) => EnableSpace(); EnableSpace();
+        panel.Children.Add(Rule());
+        panel.Children.Add(Txt("Как настроить отдельную партию", 16, Mint, true));
+        panel.Children.Add(Txt("Откройте автоматизацию партии и нарисуйте кривую ширины", 14));
+        panel.Children.Add(Txt("или реверберации. Оставьте инструмент «Авто».", 14));
+        panel.Children.Add(Txt("Свой тембр", 16, Mint, true));
+        panel.Children.Add(Txt("Добавьте профиль Trainer 4.2 в «Аудиореференсы».", 14));
+        panel.Children.Add(Txt("Выберите «Весь трек» или «Атмосфера» и настройте «Звучание».", 14));
+        var (artPower, glide, bend, personal) = expr39.GetValueOrDefault(index, (78, 65, 55, (string?)null));
+        panel = new StackPanel { Spacing = 11 };
+        var performance = panel;
+        panel.Children.Add(Txt("Исполнение лида", 23, Text, true));
+        panel.Children.Add(Txt("Для новых проектов с одноголосной мелодией и синтезатором «Авто».", 13, Muted));
+        var expression = ControlRow("Артикуляция", 0, 100, artPower);
+        var slide = ControlRow("Портаменто", 0, 100, glide);
+        var pitch = ControlRow("Изгибы тона", 0, 100, bend);
+        panel.Children.Add(Txt("Портаменто связывает соседние ноты. Изгибы меняют начало", 14));
+        panel.Children.Add(Txt("и конец фразы. При артикуляции 0 % сохраняется исполнение 3.8.", 14));
+        panel.Children.Add(Rule());
+        var chosen = Txt(personal == null ? "Встроенная модель" : Path.GetFileName(personal), 13, Mint);
+        async void ChooseExpression()
+        {
+            try
+            {
+                var path = (await dlg.StorageProvider.OpenFilePickerAsync(new() { Title = "Артикуляция из Trainer", AllowMultiple = false, FileTypeFilter = [new("Bard Expression") { Patterns = ["*.bardexpr"] }] })).FirstOrDefault()?.TryGetLocalPath();
+                if (path == null) return;
+                if (new FileInfo(path).Length > 65536) throw new InvalidDataException();
+                using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
+                if (doc.RootElement.GetProperty("schema").GetString() != "bard.expression/1") throw new InvalidDataException();
+                personal = path; chosen.Text = Path.GetFileName(path);
+            }
+            catch (Exception) { chosen.Text = "Проверьте файл .bardexpr"; }
+        }
+        panel.Children.Add(Line("Auto,Auto,*", Btn("Профиль лида", ChooseExpression), Btn("Сбросить", () => { personal = null; chosen.Text = "Встроенная модель"; }, "plain"), chosen));
+        panel.Children.Add(Txt("Экспорт в MIDI", 16, Mint, true));
+        panel.Children.Add(Txt("Для инструмента в DAW установите Pitch Bend ±2 полутона.", 14));
+        panel.Children.Add(Txt("За динамику отвечают скорость атаки и контроллер CC11.", 14));
+        void EnableExpression()
+        {
+            expression.IsEnabled = tones.SelectedIndex != 3;
+            slide.IsEnabled = pitch.IsEnabled = expression.IsEnabled && expression.Value > 0;
+        }
+        expression.ValueChanged += (_, _) => EnableExpression();
+        tones.SelectionChanged += (_, _) => EnableExpression(); EnableExpression();
+        panel = bassPanel;
+        var (preset, folder) = kits.GetValueOrDefault(index);
+        var selector = List(["Авто · волновые таблицы и FM", "Wobble", "Growl", "808", "Reese", "Sub", "FM · яркий бас"], preset);
+        panel.Children.Add(Line("170,*", Txt("Тембр баса", 14), selector));
+        var (mode, power, profile) = drops36.GetValueOrDefault(index, (0, 75, (string?)null));
+        var drop = List(["Авто · по жанру", "Диалог · вопрос и ответ", "Пульс · смена акцентов", "Полёт · длинные ноты", "Выключен"], mode);
+        panel.Children.Add(Line("170,*", Txt("Характер дропа", 14), drop));
+        var growth = ControlRow("Развитие дропа", 0, 100, power);
+        var detail = Txt(profile == null ? "Встроенная модель" : Path.GetFileName(profile), 13, Mint);
+        async void PickDrop()
+        {
+            try
+            {
+                var path = (await dlg.StorageProvider.OpenFilePickerAsync(new() { Title = "Модель дропа из Trainer", AllowMultiple = false, FileTypeFilter = [new("Bard Drop") { Patterns = ["*.barddrop"] }] })).FirstOrDefault()?.TryGetLocalPath();
+                if (path == null) return;
+                if (new FileInfo(path).Length > 65536) throw new InvalidDataException();
+                using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
+                if (doc.RootElement.GetProperty("schema").GetString() != "bard.drop/1") throw new InvalidDataException();
+                profile = path; detail.Text = Path.GetFileName(path);
+            }
+            catch (Exception) { detail.Text = "Проверьте файл .barddrop"; }
+        }
+        var files = Line("Auto,Auto,*", Btn("Модель дропа", PickDrop), Btn("Сбросить", () => { profile = null; detail.Text = "Встроенная модель"; }, "plain"), detail);
+        panel.Children.Add(files);
+        void EnableDrop() => growth.IsEnabled = files.IsEnabled = drop.SelectedIndex != 4 && (index >= 5 || drop.SelectedIndex != 0);
+        drop.SelectionChanged += (_, _) => EnableDrop(); EnableDrop();
+        var (blend, kit) = sound37.GetValueOrDefault(index, (78, 0));
+        var spectral = ControlRow("Ресинтез баса", 0, 100, blend);
+        var drums = List(["Авто · по жанру", "Ударные · плотные", "Ударные · мягкие", "Классика · 3.6"], kit);
+        if (index >= 5) panel.Children.Add(Line("170,*", Txt("Ударные", 14), drums));
+        var rates = new[] { 0, 1, 2, 4 };
+        var lfo = List(["Авто · по секциям", "Четверти", "Восьмые", "Шестнадцатые"], Array.IndexOf(rates, speed));
+        panel.Children.Add(Line("170,*", Txt("Частота LFO", 14), lfo));
+        var mod = ControlRow("Модуляция", 0, 150, depth);
+        void EnableMod() { spectral.IsEnabled = lfo.IsEnabled = mod.IsEnabled = selector.SelectedIndex is 0 or 6; }
+        selector.SelectionChanged += (_, _) => EnableMod(); EnableMod();
+        var pump = ControlRow("Сайдчейн", 0, 100, duck);
+
+        var duration = ControlRow("Длина нот баса", 25, 200, gate);
+        int optional = panel.Children.Count - 1;
+        var amount = ControlRow("Влияние адаптера", 0, 100, strength);
+        var note = Txt(file == null ? "Встроенный ритм" : Path.GetFileName(file), 13, Mint);
+        amount.IsEnabled = file != null;
+        async void Pick()
+        {
+            try
+            {
+                var path = (await dlg.StorageProvider.OpenFilePickerAsync(new() { Title = "Адаптер Bard Trainer", AllowMultiple = false, FileTypeFilter = [new("Bard Genre") { Patterns = ["*.bardgenre"] }] })).FirstOrDefault()?.TryGetLocalPath();
+                if (path == null) return;
+                if (new FileInfo(path).Length > 65536) throw new InvalidDataException();
+                using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
+                var root = doc.RootElement;
+                if (root.GetProperty("schema").GetString() != "bard.genre.rhythm/1" || root.GetProperty("genre").GetString() != Recipe.Genres[index] || root.GetProperty("grid").GetInt32() != 48) throw new InvalidDataException();
+                file = path; amount.IsEnabled = true; note.Text = Path.GetFileName(path);
+            }
+            catch (Exception) { note.Text = "Файл повреждён или относится к другому жанру."; }
+        }
+        panel.Children.Add(Row(Btn("Загрузить адаптер", Pick), Btn("Отключить", () => { file = null; amount.IsEnabled = false; note.Text = "Встроенный ритм"; }, "plain")));
+        panel.Children.Add(note);
+        var selectedModel = trapModel;
+        if (index >= 10)
+        {
+            var modelNote = Txt(selectedModel == null ? "Встроенная сеть Trap" : Path.GetFileName(selectedModel), 13, Mint);
+            async void PickTrap()
+            {
+                var path = (await dlg.StorageProvider.OpenFilePickerAsync(new() { Title = "Обученная сеть Trap", FileTypeFilter = [new("Bard Trap") { Patterns = ["*.bardtrap"] }] })).FirstOrDefault()?.TryGetLocalPath();
+                if (path == null) return;
+                try
+                {
+                    if (new FileInfo(path).Length > 3000000) throw new InvalidDataException();
+                    using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
+                    if (doc.RootElement.GetProperty("schema").GetString() != "bard.trap/1" || doc.RootElement.GetProperty("layers").GetArrayLength() != 3) throw new InvalidDataException();
+                    selectedModel = path; modelNote.Text = Path.GetFileName(path);
+                }
+                catch (Exception) { modelNote.Text = "Не удалось прочитать модель Trap."; }
+            }
+            panel.Children.Add(Row(Btn("Сеть Trap…", PickTrap), Btn("Встроенная", () => { selectedModel = null; modelNote.Text = "Встроенная сеть Trap"; }, "plain")));
+            panel.Children.Add(modelNote);
+        }
+        var location = Txt(folder == null ? "Встроенные ударные" : folder, 13, Mint);
+        async void PickKit()
+        {
+            var path = (await dlg.StorageProvider.OpenFolderPickerAsync(new() { Title = "Ударные WAV · kick, snare, hat, perc", AllowMultiple = false })).FirstOrDefault()?.TryGetLocalPath();
+            if (path != null) { folder = path; location.Text = path; }
+        }
+        panel.Children.Add(Row(Btn("Папка WAV", PickKit), Btn("Встроенные", () => { folder = null; location.Text = "Встроенные ударные"; }, "plain")));
+        panel.Children.Add(location);
+
+        if (index < 5) foreach (var child in panel.Children.Skip(optional)) child.IsVisible = false;
+
+        var actions = Line("*,Auto,Auto", Txt(""), Btn("Отмена", () => dlg.Close(), "plain"), Btn("Применить", () => { if (index >= 10) trapModel = selectedModel; trapInfluence[index] = (int)influence.Value; expr39[index] = ((int)expression.Value, (int)slide.Value, (int)pitch.Value, personal); synth38[index] = (tones.SelectedIndex, (int)spread.Value, (int)room.Value); sound37[index] = ((int)spectral.Value, drums.SelectedIndex); drops36[index] = (drop.SelectedIndex, (int)growth.Value, profile); synthSettings[index] = ((int)mod.Value, (int)pump.Value, rates[lfo.SelectedIndex]); kits[index] = (selector.SelectedIndex, folder); bassSettings[index] = ((int)duration.Value, (int)amount.Value, file); dlg.Close(); }, "primary"));
+        var tabs = new TabControl
+        {
+            ItemsSource = new TabItem[]{
+            new(){Header="Бас и ударные",Content=new ScrollViewer{Content=bassPanel}},
+            new(){Header="Синтезаторы",Content=new ScrollViewer{Content=synthPanel}},
+            new(){Header="Исполнение",Content=new ScrollViewer{Content=performance}}
+        },
+            SelectedIndex = 0
+        };
+        SynthTabs = tabs;
+        dlg.Content = PanelBox(Stack("*,44", tabs, actions), new(24, 14), Bg);
+        try { await dlg.ShowDialog(this); } finally { SynthTabs = null; BassWindow = null; }
+    }
+}

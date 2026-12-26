@@ -1,0 +1,39 @@
+{
+  "schema": "bard.genre.plan/1",
+  "state": "proposal",
+  "legacy_order": ["deep-house", "techno", "trance", "dnb", "tech-house"],
+  "unknown_policy": "ask_without_changing_recipe",
+  "profiles": [
+    {
+      "id": "dubstep", "family": "dubstep", "label": "Dubstep", "status": "design", "default_bpm": 140, "pulse": "half-time",
+      "aliases": ["dubstep", "дабстеп", "дабстэп", "даб степ", "deep dubstep", "дабстеп классический"],
+      "controls": {"space": 0.82, "sub_sustain": 0.85, "switches": 0.20, "hook": 0.32, "percussion_sync": 0.58},
+      "bass": "sub_response", "form": "space_and_return", "accent": "two_step"
+    },
+    {
+      "id": "brostep", "family": "dubstep", "label": "Brostep", "status": "design", "default_bpm": 145, "pulse": "half-time",
+      "aliases": ["brostep", "bro step", "бростеп", "бро степ", "бростэп"],
+      "controls": {"space": 0.35, "sub_sustain": 0.43, "switches": 0.86, "hook": 0.50, "percussion_sync": 0.48},
+      "bass": "call_response", "form": "contrast_drop", "accent": "stop_start"
+    },
+    {
+      "id": "brazilian-phonk", "family": "brazilian-phonk", "label": "Brazilian Phonk", "status": "design", "default_bpm": 130, "pulse": "straight",
+      "aliases": ["brazilian phonk", "бразильский фонк", "phonk brasileiro", "фонк бразильский", "бразильского фонка"],
+      "controls": {"space": 0.38, "sub_sustain": 0.50, "switches": 0.24, "hook": 0.83, "percussion_sync": 0.88},
+      "bass": "percussive_sub", "form": "hook_break_return", "accent": "syncopated_percussion"
+    },
+    {
+      "id": "riddim-dubstep", "family": "dubstep", "label": "Riddim Dubstep", "status": "design", "default_bpm": 140, "pulse": "half-time",
+      "aliases": ["riddim dubstep", "dubstep riddim", "риддим дабстеп", "ридим дабстеп", "дабстеп риддим"],
+      "needs_context": ["riddim", "риддим", "ридим"],
+      "controls": {"space": 0.65, "sub_sustain": 0.45, "switches": 0.19, "hook": 0.25, "percussion_sync": 0.44},
+      "bass": "cyclic_gate", "form": "loop_variation", "accent": "negative_space"
+    },
+    {
+      "id": "melodic-dubstep", "family": "dubstep", "label": "Melodic Dubstep", "status": "design", "default_bpm": 145, "pulse": "half-time",
+      "aliases": ["melodic dubstep", "мелодичный дабстеп", "мелодик дабстеп", "мелодический дабстеп", "мелодичный дабстэп"],
+      "controls": {"space": 0.46, "sub_sustain": 0.72, "switches": 0.36, "hook": 0.94, "percussion_sync": 0.33},
+      "bass": "harmonic_support", "form": "theme_to_drop", "accent": "chord_pulse"
+    }
+  ]
+}

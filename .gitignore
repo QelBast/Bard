@@ -1,0 +1,26 @@
+.venv/
+.uv-cache/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+data/
+runs/
+.venv-cuda/
+.venv-refs/
+studio/bin/
+studio/obj/
+.dotnet-home/
+
+setup/bin/
+setup/obj/
+
+# Local builds and exports
+tmp/
+output/
+*.lib
+*.exp
+*.pdb
+*.user
+.env*
+*.pyc
+checks/*.txt

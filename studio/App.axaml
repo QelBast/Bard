@@ -1,0 +1,63 @@
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="BardStudio.App" RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <Color x:Key="SystemAccentColor">#FFA765</Color>
+    <SolidColorBrush x:Key="TextControlBackground">#242A2E</SolidColorBrush>
+    <SolidColorBrush x:Key="ComboBoxBackground">#242A2E</SolidColorBrush>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme/>
+    <Style Selector="Slider /template/ Grid">
+      <Setter Property="MinHeight" Value="0"/>
+    </Style>
+    <Style Selector="Slider /template/ Track">
+      <Setter Property="MinHeight" Value="0"/>
+    </Style>
+    <Style Selector="Slider /template/ Thumb">
+      <Setter Property="Width" Value="16"/>
+      <Setter Property="Height" Value="16"/>
+    </Style>
+    <Style Selector="Window">
+      <Setter Property="FontFamily" Value="avares://Avalonia.Fonts.Inter/Assets#Inter, Segoe UI"/>
+      <Setter Property="Background" Value="#101315"/>
+      <Setter Property="Foreground" Value="#F4F5F3"/>
+      <Setter Property="FontSize" Value="13"/>
+    </Style>
+    <Style Selector="Button">
+      <Setter Property="Background" Value="#2B3135"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="12,7"/>
+      <Setter Property="CornerRadius" Value="7"/>
+      <Setter Property="MinHeight" Value="31"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      
+    </Style>
+    <Style Selector="Button.plain"><Setter Property="Background" Value="Transparent"/></Style>
+    <Style Selector="Button.tabOn">
+      <Setter Property="Background" Value="#41494E"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="#FFF4E7"/>
+    </Style>
+    <Style Selector="Button.primary">
+      <Setter Property="Background" Value="#FFB477"/>
+      <Setter Property="Foreground" Value="#231809"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#FFC79A"/>
+      <Setter Property="Foreground" Value="#231809"/>
+    </Style>
+    <Style Selector="Button.primary:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="#E6985B"/>
+    </Style>
+    <Style Selector="TextBox, ComboBox">
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BorderBrush" Value="#40484D"/>
+      <Setter Property="Background" Value="#242A2E"/>
+      <Setter Property="MinHeight" Value="35"/>
+      
+    </Style>
+    <Style Selector="ComboBox"><Setter Property="HorizontalAlignment" Value="Stretch"/></Style>
+  </Application.Styles>
+</Application>
+

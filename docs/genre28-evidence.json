@@ -1,0 +1,296 @@
+{
+  "jamendo": {
+    "url": "https://raw.githubusercontent.com/MTG/mtg-jamendo-dataset/cafd8e20c265ed84f1e61f1c875327971f43a62f/data/autotagging_genre.tsv",
+    "sha256": "2b59cf0ba1c447da88858f7f51bdd8b15f791e65330b1710918324543680a998",
+    "total": 55215,
+    "unique": 55215,
+    "exact": {
+      "dubstep": {
+        "rows": 547,
+        "ids": 547,
+        "artists": 140
+      },
+      "brostep": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      },
+      "brazilian-phonk": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      },
+      "riddim": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      },
+      "melodic-dubstep": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      }
+    },
+    "related": {
+      "dubstep": 547
+    },
+    "dubstep_top10_rows": 226
+  },
+  "raw": {
+    "url": "https://raw.githubusercontent.com/MTG/mtg-jamendo-dataset/cafd8e20c265ed84f1e61f1c875327971f43a62f/data/raw.tsv",
+    "sha256": "f38c3b13b1124bdf216c875a49b85c336e1575a6fc4ef23695eaec5a8c5f0490",
+    "total": 56639,
+    "unique": 56639,
+    "exact": {
+      "dubstep": {
+        "rows": 552,
+        "ids": 552,
+        "artists": 141
+      },
+      "brostep": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      },
+      "brazilian-phonk": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      },
+      "riddim": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      },
+      "melodic-dubstep": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      }
+    },
+    "related": {
+      "dubstep": 552
+    },
+    "dubstep_top10_rows": 227
+  },
+  "giantsteps": {
+    "url": "https://raw.githubusercontent.com/GiantSteps/giantsteps-key-dataset/6bcd492c825ac9b8597bc650a5f6fd18b6c43d2b/sources.xlsx",
+    "sha256": "03131d262f987083588a7637a0e8eb292241d2e2219e66b4689cdc4030ffc66d",
+    "total": 604,
+    "unique": 604,
+    "exact": {
+      "dubstep": {
+        "rows": 22,
+        "ids": 22,
+        "artists": 0
+      },
+      "brostep": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      },
+      "brazilian-phonk": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      },
+      "riddim": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      },
+      "melodic-dubstep": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      }
+    },
+    "related": {
+      "dubstep": 22
+    },
+    "subgenres": {
+      "breaks": 14,
+      "trance": 58,
+      "electrohouse": 51,
+      "house": 47,
+      "progressivehouse": 88,
+      "techhouse": 81,
+      "drumandbass": 38,
+      "techno": 34,
+      "minimal": 11,
+      "dubstep": 22,
+      "indiedancenudisco": 14,
+      "poprock": 7,
+      "deephouse": 77,
+      "electronica": 20,
+      "hardcorehardtechno": 3,
+      "chillout": 11,
+      "djtools": 3,
+      "glitchhop": 6,
+      "psytrance": 5,
+      "harddance": 4,
+      "hiphop": 4,
+      "reggaedub": 3,
+      "funkrb": 3
+    }
+  },
+  "fsld": {
+    "url": "https://zenodo.org/records/3967852/files/annotations.zip",
+    "sha256": "e062f1f8e298730df92a879c302ce2c4f718039a3979442abc8aaca1258ac38e",
+    "total": 4142,
+    "unique": 2821,
+    "exact": {
+      "dubstep": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      },
+      "brostep": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      },
+      "brazilian-phonk": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      },
+      "riddim": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      },
+      "melodic-dubstep": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      }
+    },
+    "related": {},
+    "top_labels": {
+      "electronic": 2117,
+      "bassmusic": 1364,
+      "housetechno": 1238,
+      "otherdancemusic": 1083,
+      "livesounds": 917,
+      "cinematic": 817,
+      "hiphop": 743,
+      "global": 619
+    }
+  },
+  "phonk": {
+    "url": "https://huggingface.co/datasets/TakeWhatsYours/Phonk_music/resolve/6486abfa34a4846bf1b617b702933418173161ca/Phonk_with_Genre.csv",
+    "sha256": "ee54949c8769393f708bc6557a08081ad3eaad0b1cd8c95e5872c7ddfdcb40c4",
+    "total": 566,
+    "unique": 561,
+    "exact": {
+      "dubstep": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      },
+      "brostep": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      },
+      "brazilian-phonk": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      },
+      "riddim": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      },
+      "melodic-dubstep": {
+        "rows": 0,
+        "ids": 0,
+        "artists": 0
+      }
+    },
+    "related": {
+      "driftphonk": 110,
+      "phonkbrasileiro": 33,
+      "gymphonk": 157,
+      "phonk": 40,
+      "chillphonk": 21,
+      "ukrainianphonk": 8,
+      "animephonk": 6,
+      "aggressivephonk": 19,
+      "memphisphonk": 3
+    },
+    "invalid_genres": 0,
+    "phonk_br": {
+      "rows": 33,
+      "artist_track": 33,
+      "artist_strings": 17,
+      "tags": {
+        "phonkbrasileiro": 33,
+        "gymphonk": 3
+      },
+      "bpm_sorted": [
+        90.995,
+        95.059,
+        102.339,
+        105.005,
+        108.01,
+        112.948,
+        113.471,
+        119.693,
+        122.925,
+        122.987,
+        124.999,
+        127.96,
+        128.991,
+        129.081,
+        129.868,
+        129.947,
+        129.962,
+        129.969,
+        129.994,
+        130.028,
+        130.034,
+        130.04,
+        130.042,
+        130.044,
+        130.15,
+        130.17,
+        130.343,
+        135.993,
+        150.053,
+        157.36,
+        175.014,
+        194.974,
+        194.992
+      ]
+    }
+  },
+  "local": {
+    "sections": {
+      "Techno": 547,
+      "Mainstage": 126,
+      "Drum & Bass": 171,
+      "Trance": 175,
+      "Tech House": 143,
+      "Electronica": 30,
+      "Progressive House": 48,
+      "House": 56,
+      "Deep House": 69,
+      "Melodic House & Techno": 31,
+      "Others": 27
+    },
+    "composer": {
+      "madrigal": 40,
+      "chorale": 298,
+      "quartet": 40,
+      "chip": 13
+    },
+    "arrangement": {
+      "train": 8,
+      "test": 3,
+      "val": 2
+    }
+  }
+}

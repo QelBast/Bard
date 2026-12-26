@@ -1,0 +1,538 @@
+"""Desktop training console. Run from the Bard source checkout."""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+from uuid import uuid4
+
+if __package__:
+    from .library import draw, history, inspect
+else:
+    from library import draw, history, inspect
+
+ROOT = Path(__file__).resolve().parents[1]
+RUNS = ROOT / "runs" / "training"
+GENRES = {
+    g["id"]: g["label"]
+    for g in json.loads((ROOT / "bard/genres.json").read_text(encoding="utf8"))
+    if g.get("status") == "rules"
+}
+MODELS = {
+    "composer": "Composer v4 · полифония",
+    "expression39": "Артикуляция · лид MIDI и .bard",
+    "drop36": "Дропы · проекты .bard",
+    "stems33": "Разделение партий · CUDA",
+    "reference31": "Референсы · BPM, аккорды и партии",
+    "producer": "Director · WAV и секции .bard",
+    "trap42": "Trap · обучение с нуля",
+    "genre": "Жанровый адаптер · бас и ритм",
+    "arrangement": "Arrangement v2 · партии",
+    "groove": "Groove · ритм",
+}
+
+
+class Job:
+    def __init__(
+        self,
+        model,
+        device,
+        epochs,
+        dataset=None,
+        genre=None,
+        cache_mib=4096,
+        cache_days=30,
+        keep_stems=False,
+    ):
+        if model not in MODELS or device not in ("cpu", "cuda") or not 1 <= epochs <= 500:
+            raise ValueError("Проверьте модель, устройство и число эпох (1–500).")
+        if model == "stems33" and device != "cuda":
+            raise ValueError("Для разделения партий выберите CUDA.")
+        env = ".venv-cuda" if device == "cuda" else ".venv"
+        self.exe = ROOT / env / "Scripts" / "python.exe"
+        if not self.exe.is_file():
+            raise FileNotFoundError(self.exe)
+        self.model = model
+        self.folder = RUNS / (time.strftime("%Y%m%d-%H%M%S") + "-" + model + "-" + uuid4().hex[:6])
+        self.weights = self.folder / (model + ".pt")
+        self.args = [str(self.exe), "-u", "-m", "bard." + model]
+        if model != "groove":
+            self.args += ["--out"]
+        self.args += [str(self.weights), "--device", device, "--epochs", str(epochs)]
+        self.state = dict(model=model, device=device, epochs=epochs)
+        if model in ("reference31", "stems33", "producer"):
+            if not dataset or not Path(dataset).is_dir():
+                raise ValueError("Выберите папку с WAV.")
+            self.weights = self.folder / (
+                "profile.bardref" if model in ("reference31", "stems33") else "profile.bardproducer"
+            )
+            if model == "stems33":
+                if not 1 <= cache_mib <= 1048576 or not 1 <= cache_days <= 3650:
+                    raise ValueError("Размер кэша 1–1048576 МиБ, срок хранения 1–3650 дней")
+                self.args.extend(["--cache-mib", str(cache_mib), "--cache-days", str(cache_days)])
+                if keep_stems:
+                    self.args.append("--keep-stems")
+                self.state.update(cache_mib=cache_mib, cache_days=cache_days, keep_stems=keep_stems)
+            self.args[3] = "trainer." + model
+            self.args[5] = str(self.weights)
+            self.args += ["--dataset", str(Path(dataset).resolve())]
+            self.state.update(dataset=str(Path(dataset).resolve()))
+        elif model in ("expression39", "drop36"):
+            if not dataset or not Path(dataset).is_dir():
+                raise ValueError("Выберите папку с проектами .bard")
+            self.weights = self.folder / (
+                "profile.bardexpr" if model == "expression39" else "profile.barddrop"
+            )
+            self.args[3] = "trainer." + model
+            self.args[5] = str(self.weights)
+            self.args += ["--dataset", str(Path(dataset).resolve())]
+            self.state.update(dataset=str(Path(dataset).resolve()), genre="brostep")
+        elif model == "trap42":
+            if not dataset or not Path(dataset).is_dir():
+                raise ValueError("Выберите папку с четырьмя поджанрами Trap")
+            self.weights = self.folder / "model.bardtrap"
+            self.args[3] = "trainer.trap42"
+            self.args[5] = str(self.weights)
+            self.args += ["--dataset", str(Path(dataset).resolve())]
+            self.state.update(dataset=str(Path(dataset).resolve()), genre="dark-trap")
+        elif model == "genre":
+            if genre not in GENRES or not dataset or not Path(dataset).is_dir():
+                raise ValueError("Выберите жанр и папку «Свои MIDI».")
+            self.weights = self.folder / (genre + ".bardgenre")
+            self.args[3] = "trainer.genre"
+            self.args[5] = str(self.weights)
+            self.args += ["--genre", genre, "--midi", str(Path(dataset).resolve())]
+            self.state.update(genre=genre, dataset=str(Path(dataset).resolve()))
+        elif model == "composer" and dataset and Path(dataset).is_dir():
+            self.args[3] = "trainer.adapt"
+            self.args += ["--midi", str(Path(dataset).resolve())]
+            self.state.update(dataset=str(Path(dataset).resolve()), mode="fine-tune")
+        elif dataset:
+            dataset = Path(dataset).resolve()
+            inspect(model, dataset)
+            self.args += ["--dataset" if model == "composer" else "--manifest", str(dataset)]
+            self.state["dataset"] = str(dataset)
+        self.proc = None
+
+    def save(self, status):
+        self.state["status"] = status
+        (self.folder / "job.json").write_text(json.dumps(self.state, indent=2), encoding="utf8")
+
+    def launch(self, cmd, log):
+        with (self.folder / log).open("wb") as f:
+            return subprocess.Popen(
+                cmd,
+                cwd=ROOT,
+                stdout=f,
+                stderr=subprocess.STDOUT,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+                env={**os.environ, "PYTHONUTF8": "1"},
+            )
+
+    def start(self):
+        self.folder.mkdir(parents=True)
+        self.save("training")
+        try:
+            self.proc = self.launch(self.args, "training.log")
+        except OSError:
+            self.save("failed")
+            raise
+
+    def finish(self):
+        if self.proc.poll() is None:
+            return False
+        if self.state["status"] == "training":
+            self.save("ready" if self.proc.returncode == 0 and self.weights.is_file() else "failed")
+        return True
+
+    def cancel(self):
+        if self.proc and self.proc.poll() is None:
+            self.proc.terminate()
+            self.proc.wait()
+            if self.state["status"] == "training":
+                self.save("cancelled")
+
+    def preview(self):
+        if self.state["status"] != "ready" or self.proc.poll() is None:
+            raise ValueError("Дождитесь завершения обучения.")
+        folder = self.folder / ("preview-" + uuid4().hex[:6])
+        cmd = [
+            str(ROOT / ".venv/Scripts/python.exe"),
+            "-u",
+            "-m",
+            "bard.modern",
+            str(folder),
+            "--genre",
+            self.state.get("genre", "dnb"),
+            "--bars",
+            "64",
+            "--seed",
+            "31",
+            "--arranger",
+            str(self.weights) if self.model == "arrangement" else "runs/arrangement-v2-final.pt",
+        ]
+        if self.model == "expression39":
+            cmd += ["--expression-profile", str(self.weights)]
+        elif self.model == "drop36":
+            cmd += ["--drop-profile", str(self.weights), "--drop-mode", "dialog"]
+        elif self.model in ("reference31", "stems33"):
+            cmd += ["--reference31", str(self.weights), "--ref-harmony"]
+            detected = json.loads(self.weights.read_text(encoding="utf8")).get("audio32", {})
+            if "bpm" in detected:
+                cmd += ["--bpm", str(detected["bpm"])]
+            if "tonic" in detected:
+                cmd += ["--tonic", str(detected["tonic"]), "--scale", detected["mode"]]
+        elif self.model == "trap42":
+            cmd += ["--trap-model", str(self.weights)]
+        elif self.model == "genre":
+            cmd += ["--genre-adapter", str(self.weights)]
+        elif self.model != "arrangement":
+            cmd += ["--" + self.model, str(self.weights)]
+        self.proc = self.launch(cmd, "preview.log")
+        return folder
+
+
+def desktop():
+    import tkinter as tk
+    from tkinter import filedialog, messagebox, ttk
+
+    root = tk.Tk()
+    root.title("Bard Trainer · F1 — справка")
+
+    def help_pdf(*_):
+        try:
+            os.startfile(ROOT / "output/pdf/Bard-Trainer-RU.pdf")
+        except OSError:
+            messagebox.showinfo("Справка", "Запустите pwsh -File docs/build.ps1 из папки проекта.")
+
+    root.bind_all("<F1>", help_pdf)
+    root.geometry("900x690")
+    root.minsize(730, 595)
+    bg = "#101417"
+    mint = "#78e4cd"
+    root.configure(bg=bg)
+    root.option_add("*Font", "{Segoe UI} 11")
+    outer = tk.Frame(root, bg=bg, padx=22, pady=20)
+    outer.pack(fill="both", expand=True)
+
+    def label(text, size, color):
+        tk.Label(outer, text=text, bg=bg, fg=color, font=("Segoe UI", size, "bold")).pack(
+            anchor="w"
+        )
+
+    label("Bard Trainer", 20, mint)
+    label("Обучение на локальном корпусе   ·   Рабочие веса сохраняются", 10, "#b9c7ce")
+    row = tk.Frame(outer, bg=bg)
+    row.pack(fill="x", pady=16)
+    model = ttk.Combobox(row, values=list(MODELS.values()), state="readonly", width=31)
+    model.current(0)
+    model.pack(side="left")
+    device = ttk.Combobox(row, values=["CPU", "CUDA"], state="readonly", width=8)
+    device.current(0)
+    device.pack(side="left", padx=12)
+    tk.Label(row, text="Эпохи", bg=bg, fg="white").pack(side="left")
+    epochs = ttk.Spinbox(row, from_=1, to=500, width=6)
+    epochs.set(32)
+    epochs.pack(side="left", padx=8)
+    genre = ttk.Combobox(row, values=list(GENRES.values()), state="readonly", width=19)
+    genre.current(0)
+    data = tk.StringVar(value="")
+    desc = tk.StringVar(value="Стандартный корпус проекта")
+    controls = ttk.Frame(outer)
+    controls.pack(fill="x", pady=4)
+
+    settings = RUNS / "cache-settings.json"
+    try:
+        prefs = json.loads(settings.read_text(encoding="utf8"))
+        size = int(prefs["size"])
+        age = int(prefs["days"])
+        if not 1 <= size <= 1048576 or not 1 <= age <= 3650:
+            raise ValueError
+    except (OSError, TypeError, KeyError, ValueError, OverflowError):
+        size, age = 4096, 30
+    cache = ttk.Frame(outer)
+    ttk.Label(cache, text="Кэш, МиБ").pack(side="left")
+    cache_size = ttk.Spinbox(cache, from_=1, to=1048576, width=7)
+    cache_size.set(size)
+    cache_size.pack(side="left", padx=6)
+    ttk.Label(cache, text="Хранить, дней").pack(side="left")
+    cache_days = ttk.Spinbox(cache, from_=1, to=3650, width=5)
+    cache_days.set(age)
+    cache_days.pack(side="left", padx=6)
+    keep = tk.BooleanVar(value=False)
+    ttk.Checkbutton(cache, text="Сохранить WAV вне кэша", variable=keep).pack(side="left", padx=8)
+
+    def reset_data(*_):
+        cache.pack_forget()
+        data.set("")
+        genre.pack_forget()
+        if list(MODELS)[model.current()] == "stems33":
+            cache.pack(fill="x", before=graph, pady=4)
+            device.current(1)
+            desc.set("4 партии · 40 МиБ/мин")
+        elif list(MODELS)[model.current()] in ("reference31", "stems33", "producer"):
+            desc.set(
+                "WAV · lead / pad / stab / bass / drums"
+                if list(MODELS)[model.current()] == "reference31"
+                else "WAV + .bard или папки Verse, Drop…"
+            )
+        elif list(MODELS)[model.current()] == "expression39":
+            desc.set("Соло лида · MIDI или .bard")
+            epochs.set(64)
+        elif list(MODELS)[model.current()] == "drop36":
+            desc.set("Проекты .bard с маркерами Drop")
+            epochs.set(64)
+        elif list(MODELS)[model.current()] == "trap42":
+            desc.set("4 папки MIDI · Trap")
+            epochs.set(65)
+        elif list(MODELS)[model.current()] == "genre":
+            genre.pack(side="left")
+            desc.set("MIDI и .bard · 4/4")
+        else:
+            desc.set("Стандартный корпус проекта")
+
+    def choose():
+        key = list(MODELS)[model.current()]
+        if key in (
+            "trap42",
+            "expression39",
+            "drop36",
+            "genre",
+            "producer",
+            "reference31",
+            "stems33",
+        ):
+            return choose_midi()
+        if key == "groove":
+            desc.set("Groove создаёт упражнения автоматически")
+            return
+        path = filedialog.askopenfilename(
+            filetypes=[("Composer", "*.npz")] if key == "composer" else [("Arrangement", "*.json")]
+        )
+        if not path:
+            return
+        try:
+            label = inspect(key, Path(path))
+            data.set(path)
+            desc.set(label)
+        except Exception as e:
+            messagebox.showerror("Корпус", str(e))
+
+    def choose_midi():
+        if list(MODELS)[model.current()] == "trap42":
+            folder = filedialog.askdirectory(
+                title="Папки trap, dark-trap, hard-trap, trap-metal · MIDI 4/4 (ударные, Bass, Lead)"
+            )
+            if folder:
+                data.set(folder)
+                desc.set("Trap · " + Path(folder).name[:18])
+            return
+        if list(MODELS)[model.current()] in ("expression39", "drop36"):
+            expr = list(MODELS)[model.current()] == "expression39"
+            folder = filedialog.askdirectory(
+                title="Свои одноголосные лиды MIDI или .bard"
+                if expr
+                else "Свои проекты .bard с секциями Drop"
+            )
+            if folder:
+                data.set(folder)
+                desc.set(("Лиды · " if expr else "Дропы · ") + Path(folder).name[:18])
+                epochs.set(64)
+            return
+        if list(MODELS)[model.current()] in ("reference31", "stems33", "producer"):
+            folder = filedialog.askdirectory(
+                title="Свои WAV PCM16 с правом использования для обучения"
+            )
+            if folder:
+                data.set(folder)
+                desc.set("WAV · " + Path(folder).name[:18])
+                epochs.set(32)
+            return
+        folder = filedialog.askdirectory(
+            title="Папка со своими MIDI или проектами .bard для жанрового адаптера"
+        )
+        if not folder:
+            return
+        if list(MODELS)[model.current()] != "genre":
+            model.current(0)
+        data.set(folder)
+        desc.set("Адаптер · " + Path(folder).name[:20])
+        epochs.set(32 if list(MODELS)[model.current()] == "genre" else 5)
+
+    model.bind("<<ComboboxSelected>>", reset_data)
+    ttk.Button(controls, text="MIDI / WAV", command=choose_midi).pack(side="left")
+    ttk.Button(controls, text="Выбрать корпус", command=choose).pack(side="left")
+    ttk.Button(controls, text="Стандартный", command=reset_data).pack(side="left")
+    ttk.Label(controls, textvariable=desc).pack(side="left", padx=6)
+    ttk.Button(controls, text="Эксперименты", command=lambda: history(root, RUNS)).pack(
+        side="right"
+    )
+    graph = tk.Canvas(outer, height=175, bg="#1a2125", highlightthickness=0)
+    graph.pack(fill="x", pady=8)
+    graph.create_text(
+        20,
+        28,
+        text="Ошибка по эпохам · для одного MIDI показана ошибка обучения",
+        anchor="w",
+        fill=mint,
+    )
+    state = tk.StringVar(value="Выберите модель и устройство")
+    tk.Label(outer, textvariable=state, fg=mint, bg=bg).pack(anchor="w")
+    log = tk.Text(
+        outer,
+        height=10,
+        bg="#1a2125",
+        fg="#deebed",
+        relief="flat",
+        padx=10,
+        pady=10,
+        wrap="word",
+        font=("Consolas", 10),
+    )
+    log.pack(fill="both", expand=True, pady=10)
+    buttons = tk.Frame(outer, bg=bg)
+    buttons.pack(fill="x")
+    job = None
+    preview = None
+
+    def refresh():
+        if not job:
+            return
+        file = job.folder / ("preview.log" if preview else "training.log")
+        if file.exists():
+            log.delete("1.0", "end")
+            log.insert("end", file.read_text(encoding="utf8", errors="replace")[-6000:])
+            log.see("end")
+        draw(graph, [(job.folder.name, job.folder)])
+        if not job.finish():
+            root.after(350, refresh)
+            return
+        if preview:
+            state.set(
+                "MIDI готов" if (preview / "track.mid").exists() else "Пробный запуск не завершён"
+            )
+        else:
+            state.set(
+                {
+                    "ready": "Модель готова",
+                    "cancelled": "Обучение остановлено",
+                    "failed": "Ошибка обучения",
+                }[job.state["status"]]
+            )
+        start.config(state="normal")
+        stop.config(state="disabled")
+        if job.model == "expression39" and job.state["status"] == "ready":
+            state.set("Готово · Результаты → profile.bardexpr")
+        if job.model == "producer" and job.state["status"] == "ready":
+            state.set("Готово · profile.bardproducer → Production Director")
+        if job.model in ("reference31", "stems33") and job.state["status"] == "ready":
+            state.set("Готово · profile.bardref и profile.analysis.json")
+        if job.model == "stems33" and job.state["status"] == "ready":
+            state.set("Результаты → profile.html для прослушивания · profile.bardref для Studio")
+        test.config(
+            state="normal"
+            if job.model != "producer" and job.state["status"] == "ready"
+            else "disabled"
+        )
+
+    def launch(sample=False):
+        nonlocal job, preview
+        try:
+            if sample:
+                preview = job.preview()
+            else:
+                new = Job(
+                    list(MODELS)[model.current()],
+                    device.get().lower(),
+                    int(epochs.get()),
+                    data.get(),
+                    list(GENRES)[genre.current()],
+                    int(cache_size.get()) if list(MODELS)[model.current()] == "stems33" else 4096,
+                    int(cache_days.get()) if list(MODELS)[model.current()] == "stems33" else 30,
+                    keep.get(),
+                )
+                if new.model == "stems33":
+                    RUNS.mkdir(exist_ok=True, parents=True)
+                    tmp = RUNS / (uuid4().hex + ".tmp")
+                    tmp.write_text(
+                        json.dumps(dict(size=int(cache_size.get()), days=int(cache_days.get()))),
+                        encoding="utf8",
+                    )
+                    tmp.replace(settings)
+                new.start()
+                job = new
+                preview = None
+            start.config(state="disabled")
+            stop.config(state="normal")
+            test.config(state="disabled")
+            state.set(("Пробная генерация" if sample else "Обучение") + "   ·   " + job.folder.name)
+            refresh()
+        except Exception as e:
+            messagebox.showerror("Bard Trainer", str(e))
+
+    def close():
+        if job and job.proc.poll() is None:
+            if not messagebox.askyesno("Bard Trainer", "Прервать текущий запуск?"):
+                return
+            job.cancel()
+        root.destroy()
+
+    def open_folder():
+        RUNS.mkdir(parents=True, exist_ok=True)
+        os.startfile(job.folder if job else RUNS)
+
+    def button(title, fn, disabled=False):
+        b = ttk.Button(buttons, text=title, command=fn, state="disabled" if disabled else "normal")
+        b.pack(side="left", padx=4)
+        return b
+
+    start = button("Обучить", launch)
+    stop = button("Остановить", lambda: job.cancel(), True)
+    test = button("Создать пробный MIDI", lambda: launch(True), True)
+    button("Результаты", open_folder)
+    root.protocol("WM_DELETE_WINDOW", close)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    os.chdir(ROOT)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model", choices=list(MODELS))
+    parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
+    parser.add_argument("--epochs", type=int, default=1)
+    parser.add_argument("--dataset", type=Path)
+    parser.add_argument("--genre", choices=GENRES)
+    parser.add_argument("--preview", action="store_true")
+    parser.add_argument("--cache-mib", type=int, default=4096)
+    parser.add_argument("--cache-days", type=int, default=30)
+    parser.add_argument("--keep-stems", action="store_true")
+    args = parser.parse_args()
+    if args.model == "producer" and args.preview:
+        parser.error("Проверяйте профиль на проекте в Studio.")
+    if args.model:
+        job = Job(
+            args.model,
+            args.device,
+            args.epochs,
+            args.dataset,
+            args.genre,
+            args.cache_mib,
+            args.cache_days,
+            args.keep_stems,
+        )
+        job.start()
+        print(job.folder, flush=True)
+        job.proc.wait()
+        job.finish()
+        if job.state["status"] != "ready":
+            sys.exit("Training failed. See training.log")
+        if args.preview:
+            output = job.preview()
+            if job.proc.wait() or not (output / "track.mid").exists():
+                sys.exit("See preview.log")
+            print(output)
+    else:
+        desktop()

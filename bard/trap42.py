@@ -1,0 +1,77 @@
+"""CPU inference for the four-genre next-bar network."""
+
+import json
+from pathlib import Path
+
+import numpy as np
+
+KEYS = ("trap", "dark-trap", "hard-trap", "trap-metal")
+SCHEMA = "bard.trap/1"
+SIZES = (297, 96, 96, 480)
+DEFAULT = Path(__file__).with_name("trap42.bardtrap")
+
+
+def features(key, bar, strong, prev):
+    return np.r_[
+        np.eye(4)[KEYS.index(key)], np.eye(4)[bar % 4], float(strong), prev.flatten()
+    ].astype("f")
+
+
+def load(path=DEFAULT):
+    if path.stat().st_size > 3000000:
+        raise ValueError("Слишком большая модель Trap")
+    obj = json.loads(path.read_bytes())
+    if obj.get("schema") != SCHEMA or obj.get("genres") != list(KEYS):
+        raise ValueError("Неверная версия модели Trap")
+    layers = []
+    for layer, a, b in zip(obj["layers"], SIZES[:-1], SIZES[1:], strict=True):
+        w, bias = (np.asarray(v, dtype="f") for v in layer)
+        if (
+            w.shape != (b, a)
+            or bias.shape != (b,)
+            or any(not np.isfinite(x).all() or np.abs(x).max() > 100 for x in (w, bias))
+        ):
+            raise ValueError("Повреждённая модель Trap")
+        layers.append((w, bias))
+    return layers
+
+
+def predict(layers, x):
+    for j, (w, b) in enumerate(layers):
+        x = np.einsum("ij,j->i", w, x) + b
+        if j < 2:
+            x = np.maximum(0, x)
+    return 1 / (1 + np.exp(-np.clip(x[:288], -40, 40))).reshape(6, 48), x[288:].reshape(16, 12)
+
+
+class Player:
+    def __init__(self, layers, key, seed):
+        self.layers = layers
+        self.key = key
+        self.rng = np.random.default_rng(seed + 4200)
+        self.prev = np.zeros((6, 48))
+        self.lines = []
+
+    def bar(self, name, b, returning):
+        strong = name in ("Drop", "Chorus")
+        probs, tones = predict(self.layers, features(self.key, b, strong, self.prev))
+        self.prev.fill(0)
+        lanes = []
+        for i, p in enumerate(probs):
+            hits = set()
+            noise = self.rng.gumbel(size=48) * (0.105 if not returning else 0.145)
+            for k in np.argsort(-(p + noise)):
+                k = int(k)
+                if i == 5 and k % 3:
+                    continue
+                if len(hits) >= max(1, round(float(p.sum()))) or p[k] < 0.035:
+                    continue
+                if all(abs(k - h) >= (2 if i == 2 else 3) for h in hits):
+                    hits.add(k)
+            lanes.append(hits)
+            self.prev[i, list(hits)] = 1
+        steps = sorted(k // 3 for k in lanes.pop())
+        self.lines.append(
+            [(j, int(np.argmax(tones[j] + self.rng.gumbel(size=12) * 0.55))) for j in steps]
+        )
+        return lanes
