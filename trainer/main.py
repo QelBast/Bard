@@ -34,6 +34,7 @@ MODELS = {
     "stem44": "Стемы в MIDI · CUDA",
     "transcribe43": "Аудио в MIDI · папка",
     "transfer43": "Trap · дообучить ритм и ударные",
+    "punch50": "Бас 808 · длительность нот",
     "evolution49": "Развитие аранжировки · Trap",
     "sample48": "Семплы · подбор ударных",
     "melody47": "Melody & Sound · 16 тактов",
@@ -195,7 +196,7 @@ class Job:
             self.args[5] = str(self.weights)
             self.args += ["--dataset", str(Path(dataset).resolve())]
             self.state.update(dataset=str(Path(dataset).resolve()), genre="brostep")
-        elif model in ("trap42", "transfer43", "genre46", "melody47", "evolution49"):
+        elif model in ("trap42", "transfer43", "genre46", "melody47", "evolution49", "punch50"):
             if model == "transfer43" and not all(
                 (ROOT / "data/43" / f).is_file() for f in ("labels.tar.gz", "grooves.json")
             ):
@@ -203,7 +204,11 @@ class Job:
             if not dataset or not Path(dataset).is_dir():
                 raise ValueError("Выберите папку с четырьмя поджанрами Trap")
             self.weights = self.folder / (
-                "model.bardevo" if model == "evolution49" else "model.bardtrap"
+                "model.bardpunch"
+                if model == "punch50"
+                else "model.bardevo"
+                if model == "evolution49"
+                else "model.bardtrap"
             )
             self.args[3] = "trainer." + model
             self.args[5] = str(self.weights)
@@ -212,7 +217,7 @@ class Job:
                 self.args[3] = "trainer.genre46"
                 self.args.append("--melody")
             if (
-                model in ("genre46", "melody47", "evolution49")
+                model in ("genre46", "melody47", "evolution49", "punch50")
                 and genre is not None
                 and genre not in TRAP_KEYS
             ):
@@ -220,7 +225,7 @@ class Job:
             self.state.update(
                 dataset=str(Path(dataset).resolve()),
                 genre=genre
-                if model in ("genre46", "melody47", "evolution49") and genre
+                if model in ("genre46", "melody47", "evolution49", "punch50") and genre
                 else "dark-trap",
             )
         elif model == "genre":
@@ -301,7 +306,9 @@ class Job:
             "--arranger",
             str(self.weights) if self.model == "arrangement" else "runs/arrangement-v2-final.pt",
         ]
-        if self.model == "evolution49":
+        if self.model == "punch50":
+            cmd += ["--punch-profile", str(self.weights)]
+        elif self.model == "evolution49":
             cmd += ["--evolution-profile", str(self.weights)]
         elif self.model == "sample48":
             cmd += ["--sample-model", str(self.weights)]
@@ -316,7 +323,14 @@ class Job:
                 cmd += ["--bpm", str(detected["bpm"])]
             if "tonic" in detected:
                 cmd += ["--tonic", str(detected["tonic"]), "--scale", detected["mode"]]
-        elif self.model in ("trap42", "transfer43", "genre46", "melody47", "evolution49"):
+        elif self.model in (
+            "trap42",
+            "transfer43",
+            "genre46",
+            "melody47",
+            "evolution49",
+            "punch50",
+        ):
             cmd += ["--trap-model", str(self.weights)]
         elif self.model == "genre":
             cmd += ["--genre-adapter", str(self.weights)]
@@ -462,7 +476,13 @@ def desktop():
         elif list(MODELS)[model.current()] == "transfer43":
             desc.set("4 папки MIDI + data/43")
             epochs.set(40)
-        elif list(MODELS)[model.current()] in ("genre46", "melody47", "evolution49", "sample48"):
+        elif list(MODELS)[model.current()] in (
+            "genre46",
+            "melody47",
+            "evolution49",
+            "punch50",
+            "sample48",
+        ):
             genre.config(values=[GENRES[k] for k in TRAP_KEYS])
             genre.current(1)
             genre.pack(side="left")
@@ -486,6 +506,7 @@ def desktop():
             "genre46",
             "melody47",
             "evolution49",
+            "punch50",
             "transcribe43",
             "stem44",
             "refine45",
@@ -543,6 +564,7 @@ def desktop():
             "genre46",
             "melody47",
             "evolution49",
+            "punch50",
         ):
             folder = filedialog.askdirectory(
                 title="Папки trap, dark-trap, hard-trap, trap-metal · MIDI 4/4 (ударные, Bass, Lead)"
@@ -673,6 +695,11 @@ def desktop():
             state.set(
                 f"Свои WAV · {m['custom']}    Роль · {m['role']:.1%}    Жанр · {m['genre']:.1%}    kit.bardsamples"
             )
+        if job.model == "punch50" and job.state["status"] == "ready":
+            m = json.loads(job.weights.read_bytes())["metrics"]
+            state.set(
+                f"Эпоха {m['epoch']} · Проверено интервалов {m['validation']} · Ошибка длительности {m['mae']:.2%} · model.bardpunch"
+            )
         if job.model == "evolution49" and job.state["status"] == "ready":
             m = json.loads(job.weights.read_bytes())["metrics"]
             state.set(
@@ -697,13 +724,18 @@ def desktop():
         nonlocal job, preview
         try:
             if sample:
-                if job.model in ("genre46", "melody47", "evolution49", "sample48") and list(MODELS)[
-                    model.current()
-                ] in (
+                if job.model in (
+                    "genre46",
+                    "melody47",
+                    "evolution49",
+                    "punch50",
+                    "sample48",
+                ) and list(MODELS)[model.current()] in (
                     "sample48",
                     "genre46",
                     "melody47",
                     "evolution49",
+                    "punch50",
                 ):
                     job.state["genre"] = TRAP_KEYS[genre.current()]
                 preview = job.preview()
@@ -716,7 +748,7 @@ def desktop():
                     (
                         TRAP_KEYS
                         if list(MODELS)[model.current()]
-                        in ("genre46", "melody47", "evolution49", "sample48")
+                        in ("genre46", "melody47", "evolution49", "punch50", "sample48")
                         else list(GENRES)
                     )[genre.current()],
                     int(cache_size.get())

@@ -35,6 +35,10 @@ def render(project, report, directory, feel, swing, sound):
         lead.notes = sorted(original + [n for n in lead.notes if not start <= n.start < end])
     if pins:
         pins.restore(project)
+    from .punch50 import apply as punch
+
+    lanes50 = punch(project, report) if "_sound29" in report else {}
+    report.pop("_punch_profile", None)
     expression = {}
     if "_expression39" in report:
         from . import expression39
@@ -197,6 +201,8 @@ def render(project, report, directory, feel, swing, sound):
             from .synth38 import design as synth_design
 
             synth_design(data, report, *report.pop("_synth38"))
+        for i, lanes in lanes50.items():
+            data["tracks"][i].setdefault("curves", {}).update(lanes)
         amount48 = report.pop("_fx48", 0)
         if selected and amount48 and 4 not in data.get("pinned", []) and "4" in used:
             times = {}

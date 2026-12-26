@@ -44,6 +44,8 @@ public partial class MainWindow
     string? sampleModel;
     string? evolutionModel;
     int evolutionMode;
+    string? punchModel;
+    int bass50 = 85, drums50 = 88;
     readonly Dictionary<int, int> trapInfluence = new();
     internal string[] GenerationArgs(Recipe r, string path)
     {
@@ -51,6 +53,8 @@ public partial class MainWindow
         if (r.Genre >= 10)
         {
             trapArgs = [.. trapArgs, "--evolution", new[] { "auto", "fast", "off" }[evolutionMode]];
+            trapArgs = [.. trapArgs, "--bass50", bass50.ToString(), "--drums50", drums50.ToString()];
+            if (punchModel != null && bass50 > 0) trapArgs = [.. trapArgs, "--punch-profile", punchModel];
             if (evolutionModel != null && evolutionMode != 2) trapArgs = [.. trapArgs, "--evolution-profile", evolutionModel];
         }
         if (!bassSettings.TryGetValue(r.Genre, out var x)) return [.. r.Arguments(path), .. trapArgs, .. ReferenceArgs()];
@@ -81,7 +85,7 @@ public partial class MainWindow
         var (gate, strength, file) = bassSettings.GetValueOrDefault(index, (100, 75, (string?)null));
         var panel = new StackPanel { Spacing = 3, Margin = new(0, 0, 10, 0) };
         var (depth, duck, speed) = synthSettings.GetValueOrDefault(index, (100, 60, 0));
-        panel.Children.Add(Line("*,Auto", Txt(Recipe.Labels[index], 23, Text, true), Txt("BASS DESIGNER    /    4.9", 13, Mint, true)));
+        panel.Children.Add(Line("*,Auto", Txt(Recipe.Labels[index], 23, Text, true), Txt("BASS DESIGNER    /    5.0", 13, Mint, true)));
         panel.Children.Add(Txt(index >= 5 ? hints[index - 5] : "Модуляция следует за ритмом баса и энергией секции.", 14, Muted));
         Slider ControlRow(string title, int min, int max, int value)
         {
@@ -110,7 +114,7 @@ public partial class MainWindow
         panel.Children.Add(Txt("Откройте автоматизацию партии и нарисуйте кривую ширины", 14));
         panel.Children.Add(Txt("или реверберации. Оставьте инструмент «Авто».", 14));
         panel.Children.Add(Txt("Свой тембр", 16, Mint, true));
-        panel.Children.Add(Txt("Добавьте профиль Trainer 4.9 в «Аудиореференсы».", 14));
+        panel.Children.Add(Txt("Добавьте профиль Trainer 5.0 в «Аудиореференсы».", 14));
         panel.Children.Add(Txt("Выберите «Весь трек» или «Атмосфера» и настройте «Звучание».", 14));
         var (artPower, glide, bend, personal) = expr39.GetValueOrDefault(index, (78, 65, 55, (string?)null));
         panel = new StackPanel { Spacing = 11 };
@@ -210,8 +214,32 @@ public partial class MainWindow
         var selectedModel = trapModel;
         var selectedSamples = sampleModel;
         var evoPanel = new StackPanel { Spacing = 14 };
+        var selectedPunch = punchModel;
         var selectedEvolution = evolutionModel;
-        var evolution = List(["Авто · сравнить звук", "Быстро · только MIDI", "Выкл. · как в 4.8"], evolutionMode);
+        panel = evoPanel;
+        panel.Children.Add(Txt("Характер баса и ударных", 22, Text, true));
+        var low = ControlRow("Бас · акценты", 0, 100, bass50);
+        var hit = ControlRow("Ударные · атака", 0, 100, drums50);
+        var punchNote = Txt(selectedPunch == null ? "Встроенный профиль баса" : Path.GetFileName(selectedPunch), 13, Mint);
+        async void PickPunch()
+        {
+            var path = (await dlg.StorageProvider.OpenFilePickerAsync(new() { Title = "Профиль баса из Trainer", FileTypeFilter = [new("Bard Bass") { Patterns = ["*.bardpunch"] }] })).FirstOrDefault()?.TryGetLocalPath();
+            if (path == null) return;
+            try
+            {
+                if (new FileInfo(path).Length > 32000) throw new InvalidDataException();
+                using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
+                if (doc.RootElement.GetProperty("schema").GetString() != "bard.punch/1" || doc.RootElement.GetProperty("weights").GetArrayLength() != 4) throw new InvalidDataException();
+                selectedPunch = path;
+                punchNote.Text = Path.GetFileName(path);
+                if (low.Value == 0) low.Value = 85;
+            }
+            catch (Exception) { punchNote.Text = "Проверьте профиль баса."; }
+        }
+        panel.Children.Add(Row(Btn("Профиль баса", PickPunch), Btn("Встроенный", () => { selectedPunch = null; punchNote.Text = "Встроенный профиль баса"; }, "plain")));
+        panel.Children.Add(punchNote);
+        panel = bassPanel;
+        var evolution = List(["Авто · сравнить звук", "Быстро · только MIDI", "Выкл. · без развития"], evolutionMode);
         var samplePanel = new StackPanel { Spacing = 12, Margin = new(0, 14, 8, 0) };
         if (index >= 10)
         {
@@ -299,7 +327,7 @@ public partial class MainWindow
 
         if (index < 5) foreach (var child in panel.Children.Skip(optional)) child.IsVisible = false;
 
-        var actions = Line("*,Auto,Auto", Txt(""), Btn("Отмена", () => dlg.Close(), "plain"), Btn("Применить", () => { if (index >= 10) { trapModel = selectedModel; sampleModel = selectedSamples; evolutionModel = selectedEvolution; evolutionMode = evolution.SelectedIndex; } trapInfluence[index] = (int)influence.Value; expr39[index] = ((int)expression.Value, (int)slide.Value, (int)pitch.Value, personal); synth38[index] = (tones.SelectedIndex, (int)spread.Value, (int)room.Value); sound37[index] = ((int)spectral.Value, drums.SelectedIndex); drops36[index] = (drop.SelectedIndex, (int)growth.Value, profile); synthSettings[index] = ((int)mod.Value, (int)pump.Value, rates[lfo.SelectedIndex]); kits[index] = (selector.SelectedIndex, folder); bassSettings[index] = ((int)duration.Value, (int)amount.Value, file); dlg.Close(); }, "primary"));
+        var actions = Line("*,Auto,Auto", Txt(""), Btn("Отмена", () => dlg.Close(), "plain"), Btn("Применить", () => { if (index >= 10) { trapModel = selectedModel; sampleModel = selectedSamples; evolutionModel = selectedEvolution; evolutionMode = evolution.SelectedIndex; punchModel = selectedPunch; bass50 = (int)low.Value; drums50 = (int)hit.Value; } trapInfluence[index] = (int)influence.Value; expr39[index] = ((int)expression.Value, (int)slide.Value, (int)pitch.Value, personal); synth38[index] = (tones.SelectedIndex, (int)spread.Value, (int)room.Value); sound37[index] = ((int)spectral.Value, drums.SelectedIndex); drops36[index] = (drop.SelectedIndex, (int)growth.Value, profile); synthSettings[index] = ((int)mod.Value, (int)pump.Value, rates[lfo.SelectedIndex]); kits[index] = (selector.SelectedIndex, folder); bassSettings[index] = ((int)duration.Value, (int)amount.Value, file); dlg.Close(); }, "primary"));
         var tabs = new TabControl
         {
             ItemsSource = new TabItem[]{

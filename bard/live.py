@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import expression39, resynth37, synth35, synth38
+from . import expression39, punch50, resynth37, synth35, synth38
 from .bass import VOICES, synth
 from .preview import RATE, voice
 
@@ -344,6 +344,7 @@ class Channel:
                 )
         elif cfg.get("instrument") == "sample" and self.sample is not None:
             stereo = np.zeros((2, length), dtype="f")
+            punch = value("punch50") if "punch50" in self.curves else None
             for a, b, note in active:
                 lo = max(start, a)
                 step = 44100 / self.rate * 2 ** ((note.pitch - cfg.get("root", 60)) / 12)
@@ -361,6 +362,10 @@ class Channel:
                     self.sample[:, i] * (1 - frac)
                     + self.sample[:, np.minimum(i + 1, self.sample.shape[1] - 1)] * frac
                 )
+                if punch is not None:
+                    data = punch50.transient(
+                        data, (frames - a) / self.rate, punch[lo - start : hi - start], self.kick
+                    )
                 env = np.clip(1 - (frames - b) / (0.01 * self.rate), 0, 1)
                 stereo[:, lo - start : hi - start] += data * env * (note.velocity / 127)
         elif self.patch38:
@@ -423,6 +428,7 @@ class Channel:
                     ]
                 else:
                     motion, drive = macro("motion", 0.6), macro("drive", 0.24)
+            bite = value("bite50") if bass and "bite50" in self.curves else None
             sub48 = value("sub48") if bass and "sub48" in self.curves else None
             clean = np.zeros_like(mono) if sub48 is not None else None
             for a, b, note in active:
@@ -431,6 +437,8 @@ class Channel:
                     continue
                 t = np.arange(lo - a, hi - a, dtype="f") / self.rate
                 region = slice(lo - start, hi - start)
+                elapsed = self.bent_time(a, b, lo, hi) if bite is not None else None
+                clock = t if elapsed is None else elapsed
                 if preset == "neural":
                     phase = synth35.phase_at(self.lfo, np.arange(lo, hi) / self.factor)
                     signal = synth35.synth(
@@ -458,7 +466,7 @@ class Channel:
                     signal = synth(
                         preset,
                         note.pitch,
-                        t,
+                        clock,
                         (b - a) / self.rate,
                         beats,
                         motion[region],
@@ -469,12 +477,16 @@ class Channel:
                     signal = voice(
                         preset, note, t, (b - a) / self.rate, rng, self.bent_time(a, b, lo, hi)
                     )
+                if bite is not None:
+                    signal = punch50.color(
+                        signal, t, note.pitch, (b - a) / self.rate, clock, bite[region]
+                    )
                 if clean is not None:
                     hz = 440 * 2 ** ((note.pitch - 69) / 12)
                     while hz > 72:
                         hz *= 0.5
                     env = np.minimum(1, 160 * t) * np.clip(1 - (t - (b - a) / self.rate) * 25, 0, 1)
-                    phase = hz * t
+                    phase = hz * clock
                     if preset == "808" and note.pitch <= 37:
                         phase += hz * 0.037 * (1 - np.exp(-65 * t))
                     clean[region] += np.sin(2 * np.pi * phase) * env * (note.velocity / 127)
