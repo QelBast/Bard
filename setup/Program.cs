@@ -6,10 +6,10 @@ if (!OperatingSystem.IsWindows()) return 1;
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 bool test = args.Length == 2 && args[0] == "--extract";
 string target = test ? Path.GetFullPath(args[1]) : Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bard Studio", "4.5");
+    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bard Studio", "4.6");
 try
 {
-    Console.WriteLine("Bard Studio 4.5  ·  Windows x64\n" + target);
+    Console.WriteLine("Bard Studio 4.6  ·  Windows x64\n" + target);
     if (Directory.Exists(target))
         throw new IOException("Папка уже существует. Сохраните свои проекты и переименуйте папку перед повторной установкой.");
     if (!test)
@@ -36,7 +36,7 @@ try
         var exe = Path.Combine(target, "BardStudio.exe");
         var menu = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
         dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
-        dynamic shortcut = shell.CreateShortcut(Path.Combine(menu, "Bard Studio 4.5.lnk"));
+        dynamic shortcut = shell.CreateShortcut(Path.Combine(menu, "Bard Studio 4.6.lnk"));
         shortcut.TargetPath = exe;
         shortcut.WorkingDirectory = target;
         shortcut.Save();

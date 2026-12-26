@@ -74,7 +74,9 @@ PATTERNS = {
 }
 
 
-def rhythm(key, name, b, count, returning, rng, weights=None, strength=75, player=None):
+def rhythm(
+    key, name, b, count, returning, rng, weights=None, strength=75, player=None, next_name=None
+):
     profile = PROFILES[key]
     mode = profile["bass"]
     k, p, low, gate = PATTERNS[mode]
@@ -114,7 +116,11 @@ def rhythm(key, name, b, count, returning, rng, weights=None, strength=75, playe
             kick.clear()
             snare.clear()
     if player:
-        generated = player.bar(name, b, returning)
+        generated = (
+            player.compose(name, b, count, returning, next_name)
+            if hasattr(player, "compose")
+            else player.bar(name, b, returning)
+        )
         if name in ("Verse", "Chorus", "Drop"):
             lanes = generated
             kick, snare, hats, perc, bass = lanes
@@ -151,6 +157,8 @@ def rhythm(key, name, b, count, returning, rng, weights=None, strength=75, playe
                     lane.add(j)
     if name not in ("Verse", "Chorus", "Drop"):
         bass.clear()
+    if hasattr(player, "remember"):
+        player.remember(lanes, player.lines[-1] if bass else [], update=True)
     return lanes, gate
 
 

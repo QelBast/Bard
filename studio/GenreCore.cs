@@ -72,7 +72,7 @@ public partial class MainWindow
         var (gate, strength, file) = bassSettings.GetValueOrDefault(index, (100, 75, (string?)null));
         var panel = new StackPanel { Spacing = 3, Margin = new(0, 0, 10, 0) };
         var (depth, duck, speed) = synthSettings.GetValueOrDefault(index, (100, 60, 0));
-        panel.Children.Add(Line("*,Auto", Txt(Recipe.Labels[index], 23, Text, true), Txt("BASS DESIGNER    /    4.5", 13, Mint, true)));
+        panel.Children.Add(Line("*,Auto", Txt(Recipe.Labels[index], 23, Text, true), Txt("BASS DESIGNER    /    4.6", 13, Mint, true)));
         panel.Children.Add(Txt(index >= 5 ? hints[index - 5] : "Модуляция следует за ритмом баса и энергией секции.", 14, Muted));
         Slider ControlRow(string title, int min, int max, int value)
         {
@@ -101,7 +101,7 @@ public partial class MainWindow
         panel.Children.Add(Txt("Откройте автоматизацию партии и нарисуйте кривую ширины", 14));
         panel.Children.Add(Txt("или реверберации. Оставьте инструмент «Авто».", 14));
         panel.Children.Add(Txt("Свой тембр", 16, Mint, true));
-        panel.Children.Add(Txt("Добавьте профиль Trainer 4.5 в «Аудиореференсы».", 14));
+        panel.Children.Add(Txt("Добавьте профиль Trainer 4.6 в «Аудиореференсы».", 14));
         panel.Children.Add(Txt("Выберите «Весь трек» или «Атмосфера» и настройте «Звучание».", 14));
         var (artPower, glide, bend, personal) = expr39.GetValueOrDefault(index, (78, 65, 55, (string?)null));
         panel = new StackPanel { Spacing = 11 };
@@ -201,7 +201,7 @@ public partial class MainWindow
         var selectedModel = trapModel;
         if (index >= 10)
         {
-            var modelNote = Txt(selectedModel == null ? "Встроенная сеть Trap" : Path.GetFileName(selectedModel), 13, Mint);
+            var modelNote = Txt(selectedModel == null ? "Genre Composer · 4 такта · встроенная" : Path.GetFileName(selectedModel), 13, Mint);
             async void PickTrap()
             {
                 var path = (await dlg.StorageProvider.OpenFilePickerAsync(new() { Title = "Обученная сеть Trap", FileTypeFilter = [new("Bard Trap") { Patterns = ["*.bardtrap"] }] })).FirstOrDefault()?.TryGetLocalPath();
@@ -210,12 +210,19 @@ public partial class MainWindow
                 {
                     if (new FileInfo(path).Length > 3000000) throw new InvalidDataException();
                     using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
-                    if (doc.RootElement.GetProperty("schema").GetString() != "bard.trap/1" || doc.RootElement.GetProperty("layers").GetArrayLength() != 3) throw new InvalidDataException();
+                    var root = doc.RootElement;
+                    bool valid = root.GetProperty("schema").GetString() switch
+                    {
+                        "bard.trap/1" => root.GetProperty("layers").GetArrayLength() == 3,
+                        "bard.genre/2" => root.GetProperty("params").GetArrayLength() == 8,
+                        _ => false
+                    };
+                    if (!valid) throw new InvalidDataException();
                     selectedModel = path; modelNote.Text = Path.GetFileName(path);
                 }
                 catch (Exception) { modelNote.Text = "Не удалось прочитать модель Trap."; }
             }
-            panel.Children.Add(Row(Btn("Сеть Trap…", PickTrap), Btn("Встроенная", () => { selectedModel = null; modelNote.Text = "Встроенная сеть Trap"; }, "plain")));
+            panel.Children.Add(Row(Btn("Сеть Trap…", PickTrap), Btn("Встроенная", () => { selectedModel = null; modelNote.Text = "Genre Composer · 4 такта · встроенная"; }, "plain")));
             panel.Children.Add(modelNote);
         }
         var location = Txt(folder == null ? "Встроенные ударные" : folder, 13, Mint);

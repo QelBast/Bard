@@ -66,7 +66,7 @@ def examples(path, key):
     return rows
 
 
-def dataset(root):
+def dataset(root, transform=None):
     train, valid, seen, counts = [], [], set(), {}
     for key in KEYS:
         songs = []
@@ -84,7 +84,7 @@ def dataset(root):
             if digest in seen:
                 continue
             seen.add(digest)
-            songs.append((digest, rows))
+            songs.append((digest, transform(rows, key) if transform else rows))
         if len(songs) < 2:
             raise ValueError(f"{key}: нужны минимум два разных MIDI с каналом 10, Bass и Lead")
         split = max(1, len(songs) // 5)

@@ -364,7 +364,7 @@ def build(
     )
     memories = {}
     visited = set()
-    for section in sections:
+    for section_index, section in enumerate(sections):
         name = section["name"]
         returning = name in visited
         visited.add(name)
@@ -514,6 +514,9 @@ def build(
                     cfg.get("weights"),
                     cfg.get("strength", 75),
                     cfg.get("player42"),
+                    sections[section_index + 1]["name"]
+                    if section_index + 1 < len(sections)
+                    else None,
                 )
                 for lane, track, pitch, vel in zip(
                     lanes[:4], parts[:4], [36, 38, 42, 45], [116, 106, 78, 86]
@@ -803,12 +806,12 @@ def main():
         for key, path in active(a.library).items():
             setattr(a, key, path)
         a.library = None
-    from . import trap42
+    from . import genre46, trap42
 
     if a.trap_model and a.genre not in trap42.KEYS:
         parser.error("Trap model requires a Trap genre")
     trap_layers = (
-        trap42.load(a.trap_model or trap42.DEFAULT)
+        genre46.load(a.trap_model or genre46.DEFAULT)
         if a.genre in trap42.KEYS and not a.context
         else None
     )
@@ -932,7 +935,10 @@ def main():
             planned = forms(seed)[0]
         player = None
         if trap_layers:
-            player = trap42.Player(trap_layers, a.genre, seed, a.bpm)
+            player_class = (
+                genre46.Player if isinstance(trap_layers, genre46.Model) else trap42.Player
+            )
+            player = player_class(trap_layers, a.genre, seed, a.bpm)
             ensemble.stats["player42"] = player
         song, report = build(
             net,
@@ -979,6 +985,13 @@ def main():
                 if player:
                     report["kit43"] = player.kit
                     report["trap42"] = dict(bars=len(player.lines), custom=bool(a.trap_model))
+                    if isinstance(player, genre46.Player):
+                        report["genre46"] = dict(
+                            adapter=a.genre,
+                            history=4,
+                            transitions=player.transitions,
+                            reselected=player.replaced,
+                        )
                     ensemble.stats.pop("player42", None)
             report["_synth35"] = (
                 references.get("bass35") if references else None,

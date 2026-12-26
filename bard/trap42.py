@@ -77,6 +77,9 @@ class Player:
     def bar(self, name, b, returning):
         strong = name in ("Drop", "Chorus")
         probs, tones = predict(self.layers, features(self.key, b, strong, self.prev))
+        return self.sample(probs, tones, returning)
+
+    def sample(self, probs, tones, returning):
         self.prev.fill(0)
         lanes = []
         for i, p in enumerate(probs):

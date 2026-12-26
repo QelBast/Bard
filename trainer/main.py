@@ -21,6 +21,7 @@ GENRES = {
     for g in json.loads((ROOT / "bard/genres.json").read_text(encoding="utf8"))
     if g.get("status") == "rules"
 }
+TRAP_KEYS = ("trap", "dark-trap", "hard-trap", "trap-metal")
 MODELS = {
     "composer": "Composer v4 · полифония",
     "expression39": "Артикуляция · лид MIDI и .bard",
@@ -33,6 +34,7 @@ MODELS = {
     "stem44": "Стемы в MIDI · CUDA",
     "transcribe43": "Аудио в MIDI · папка",
     "transfer43": "Trap · дообучить ритм и ударные",
+    "genre46": "Genre Composer · 4 такта",
     "trap42": "Trap · обучение с нуля",
     "genre": "Жанровый адаптер · бас и ритм",
     "arrangement": "Arrangement v2 · партии",
@@ -168,7 +170,7 @@ class Job:
             self.args[5] = str(self.weights)
             self.args += ["--dataset", str(Path(dataset).resolve())]
             self.state.update(dataset=str(Path(dataset).resolve()), genre="brostep")
-        elif model in ("trap42", "transfer43"):
+        elif model in ("trap42", "transfer43", "genre46"):
             if model == "transfer43" and not all(
                 (ROOT / "data/43" / f).is_file() for f in ("labels.tar.gz", "grooves.json")
             ):
@@ -179,7 +181,12 @@ class Job:
             self.args[3] = "trainer." + model
             self.args[5] = str(self.weights)
             self.args += ["--dataset", str(Path(dataset).resolve())]
-            self.state.update(dataset=str(Path(dataset).resolve()), genre="dark-trap")
+            if model == "genre46" and genre is not None and genre not in TRAP_KEYS:
+                raise ValueError("Выберите один из четырёх жанров Trap")
+            self.state.update(
+                dataset=str(Path(dataset).resolve()),
+                genre=genre if model == "genre46" and genre else "dark-trap",
+            )
         elif model == "genre":
             if genre not in GENRES or not dataset or not Path(dataset).is_dir():
                 raise ValueError("Выберите жанр и папку «Свои MIDI».")
@@ -269,7 +276,7 @@ class Job:
                 cmd += ["--bpm", str(detected["bpm"])]
             if "tonic" in detected:
                 cmd += ["--tonic", str(detected["tonic"]), "--scale", detected["mode"]]
-        elif self.model in ("trap42", "transfer43"):
+        elif self.model in ("trap42", "transfer43", "genre46"):
             cmd += ["--trap-model", str(self.weights)]
         elif self.model == "genre":
             cmd += ["--genre-adapter", str(self.weights)]
@@ -384,6 +391,8 @@ def desktop():
         epochs.config(state="disabled" if transcribing else "normal")
         start.config(text="Распознать" if transcribing else "Обучить")
         genre.pack_forget()
+        genre.config(values=list(GENRES.values()))
+        genre.current(0)
         if list(MODELS)[model.current()] in ("stems33", "stem44", "refine45"):
             cache.pack(fill="x", before=graph, pady=4)
             device.current(1)
@@ -413,6 +422,12 @@ def desktop():
         elif list(MODELS)[model.current()] == "transfer43":
             desc.set("4 папки MIDI + data/43")
             epochs.set(40)
+        elif list(MODELS)[model.current()] == "genre46":
+            genre.config(values=[GENRES[k] for k in TRAP_KEYS])
+            genre.current(1)
+            genre.pack(side="left")
+            desc.set("4 жанра · выбор для пробы")
+            epochs.set(40)
         elif list(MODELS)[model.current()] == "trap42":
             desc.set("4 папки MIDI · Trap")
             epochs.set(65)
@@ -426,6 +441,7 @@ def desktop():
         key = list(MODELS)[model.current()]
         if key in (
             "trap42",
+            "genre46",
             "transcribe43",
             "stem44",
             "refine45",
@@ -469,7 +485,7 @@ def desktop():
                 data.set(folder)
                 desc.set("Аудио · " + Path(folder).name[:20])
             return
-        if list(MODELS)[model.current()] in ("trap42", "transfer43"):
+        if list(MODELS)[model.current()] in ("trap42", "transfer43", "genre46"):
             folder = filedialog.askdirectory(
                 title="Папки trap, dark-trap, hard-trap, trap-metal · MIDI 4/4 (ударные, Bass, Lead)"
             )
@@ -594,6 +610,12 @@ def desktop():
                     else "Проверьте dataset.json · мало примеров"
                 )
             )
+        if job.model == "genre46" and job.state["status"] == "ready":
+            metrics = json.loads(job.weights.read_bytes())["metrics"]
+            state.set(
+                f"Лучшая эпоха {metrics['epoch']} · F1 атак · "
+                + "  ".join(f"{GENRES[k]} {v:.0%}" for k, v in metrics["onset_f1"].items())
+            )
         if job.model == "transcribe43" and job.state["status"] == "ready":
             state.set("Готово · Результаты → midi и transcription.json")
         test.config(
@@ -607,6 +629,8 @@ def desktop():
         nonlocal job, preview
         try:
             if sample:
+                if job.model == "genre46" and list(MODELS)[model.current()] == "genre46":
+                    job.state["genre"] = TRAP_KEYS[genre.current()]
                 preview = job.preview()
             else:
                 new = Job(
@@ -614,7 +638,9 @@ def desktop():
                     device.get().lower(),
                     int(epochs.get()),
                     data.get(),
-                    list(GENRES)[genre.current()],
+                    (TRAP_KEYS if list(MODELS)[model.current()] == "genre46" else list(GENRES))[
+                        genre.current()
+                    ],
                     int(cache_size.get())
                     if list(MODELS)[model.current()] in ("stems33", "stem44", "refine45")
                     else 4096,
