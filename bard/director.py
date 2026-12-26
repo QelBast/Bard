@@ -332,6 +332,9 @@ def direct(generate, args, expression=None, forms=None, composer=None, feedback=
                         "drop_profile",
                         "reference31",
                         "kit_folder",
+                        "sample_model",
+                        "trap_model",
+                        "evolution_profile",
                         "genre_adapter",
                         "ratings",
                         "pairs",
@@ -370,6 +373,9 @@ def direct(generate, args, expression=None, forms=None, composer=None, feedback=
             candidates=[dict(seed=r["seed"], **r["final"]) for r in results],
         )
         report["director"] = dict(priority=args.director, **result)
+        from .evolution49 import choose
+
+        song = choose(song, report, args)
         render(song, report, root / f"rank-{rank}", args.feel, args.swing, args.sound)
         finalists.append(result)
     manifest = dict(

@@ -119,6 +119,9 @@ static class StudioCheck
         var sampleTask = w.BassDesigner(11); Pump();
         w.SynthTabs!.SelectedIndex = 3; Pump();
         using (var frame = w.BassWindow!.CaptureRenderedFrame()!) frame.Save(Path.Combine(dir, "samples48.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        w.SynthTabs.SelectedIndex = 4; Pump();
+        Check(w.BassWindow!.GetVisualDescendants().OfType<Button>().Any(b => b.Content?.ToString() == "Профиль фраз"), "Evolution controls");
+        using (var frame = w.BassWindow!.CaptureRenderedFrame()!) frame.Save(Path.Combine(dir, "evolution49.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
         w.BassWindow!.Close(); Pump(); Check(sampleTask.IsCompleted, "Sample settings");
         var bassTask = w.BassDesigner(6); Pump();
         using (var frame = w.BassWindow!.CaptureRenderedFrame()!) frame.Save(Path.Combine(dir, "sound37.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());

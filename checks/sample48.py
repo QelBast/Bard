@@ -46,6 +46,7 @@ def check(root, generate=False, render=False):
                     "--sound",
                     "auto",
                 ]
+                cmd += ["--legacy48"]
                 if version == "47":
                     cmd += ["--legacy47"]
                 subprocess.run(cmd, check=True)

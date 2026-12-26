@@ -731,6 +731,9 @@ def main():
     parser.add_argument("--bass-lfo", type=int, choices=(0, 1, 2, 4), default=0)
     parser.add_argument("--trap-model", type=Path)
     parser.add_argument("--legacy46", action="store_true")
+    parser.add_argument("--legacy48", action="store_true")
+    parser.add_argument("--evolution-profile", type=Path)
+    parser.add_argument("--evolution", choices=["auto", "fast", "off"], default="auto")
     parser.add_argument("--legacy47", action="store_true")
     parser.add_argument("--sample-model", type=Path)
     parser.add_argument("--genre-adapter", type=Path)
@@ -1135,6 +1138,7 @@ def main():
                 "drop_profile",
                 "reference31",
                 "kit_folder",
+                "evolution_profile",
                 "sample_model",
                 "genre_adapter",
                 "trap_model",
@@ -1150,6 +1154,10 @@ def main():
     )
     print(report["compute_seconds"], [(s["first_bar"], s["name"]) for s in report["sections"]])
 
+    from .evolution49 import choose
+
+    project = choose(project, report, a)
+    report["compute_seconds"] = time.perf_counter() - now
     render(project, report, a.out, a.feel, a.swing, a.sound)
 
 
