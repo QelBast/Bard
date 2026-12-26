@@ -118,6 +118,13 @@ def rhythm(key, name, b, count, returning, rng, weights=None, strength=75, playe
         if name in ("Verse", "Chorus", "Drop"):
             lanes = generated
             kick, snare, hats, perc, bass = lanes
+            if player.kit is not None:
+                if 40 in player.kit and b % 2:
+                    snare.add(18 if b % 4 == 1 else 39)
+                if 37 in player.kit and b % 2 == 0:
+                    perc.add(15)
+                if 46 not in player.kit and 37 not in player.kit and b % 4 != 3:
+                    perc.clear()
         elif name != "Build":
             kick.clear()
             snare.clear()

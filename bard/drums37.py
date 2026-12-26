@@ -3,7 +3,8 @@
 import numpy as np
 
 
-def hit(key, i, seed, kit):
+def hit(key, i, seed, kit, extras=None):
+    extras = extras if kit == "auto" and extras else []
     hard = kit == "impact" or (
         kit == "auto"
         and key in ("brostep", "riddim-dubstep", "brazilian-phonk", "hard-trap", "trap-metal")
@@ -41,13 +42,21 @@ def hit(key, i, seed, kit):
         ) * np.exp(-t * 24)
         clap = sum(np.exp(-np.maximum(t - d, 0) * 210) * (t >= d) for d in [0, 0.009, 0.017, 0.026])
         x = np.tanh(
-            shell * 1.65
-            + noise(850, 6500) * (0.39 * clap + 0.36 * np.exp(-t * 13))
+            shell * (0.78 if 39 in extras else 1.65)
+            + noise(850, 6500) * ((0.95 if 39 in extras else 0.39) * clap + 0.36 * np.exp(-t * 13))
             + noise(5200, 14000) * 0.27 * np.exp(-t * 24)
         )
     elif i == 2:
         ring = sum(np.sin(tau * f * t) for f in [5213, 6543, 8061, 9707, 11231])
-        x = np.tanh((0.25 * ring + 0.72 * noise(6800, 15900)) * np.exp(-t * (49 if hard else 35)))
+        x = np.tanh(
+            (0.25 * ring + 0.72 * noise(6800, 15900))
+            * np.exp(-t * (25 if 46 in extras else 49 if hard else 35))
+        )
+    elif 37 in extras:
+        x = np.tanh(
+            (tone(524, 110, 95) + 0.62 * tone(913, 155, 135) + 0.52 * noise(1900, 6900))
+            * np.exp(-t * 58)
+        )
     elif kit == "auto" and key == "trap-metal":
         x = np.tanh((noise(3400, 15300) + 0.7 * tone(319, 0, 1)) * np.exp(-t * 13))
     elif kit == "auto" and key in ("trap", "dark-trap", "hard-trap"):

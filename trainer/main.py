@@ -28,6 +28,8 @@ MODELS = {
     "stems33": "Разделение партий · CUDA",
     "reference31": "Референсы · BPM, аккорды и партии",
     "producer": "Director · WAV и секции .bard",
+    "transcribe43": "Аудио в MIDI · папка",
+    "transfer43": "Trap · дообучить ритм и ударные",
     "trap42": "Trap · обучение с нуля",
     "genre": "Жанровый адаптер · бас и ритм",
     "arrangement": "Arrangement v2 · партии",
@@ -51,6 +53,8 @@ class Job:
             raise ValueError("Проверьте модель, устройство и число эпох (1–500).")
         if model == "stems33" and device != "cuda":
             raise ValueError("Для разделения партий выберите CUDA.")
+        if model == "transcribe43":
+            device = "cpu"
         env = ".venv-cuda" if device == "cuda" else ".venv"
         self.exe = ROOT / env / "Scripts" / "python.exe"
         if not self.exe.is_file():
@@ -63,7 +67,22 @@ class Job:
             self.args += ["--out"]
         self.args += [str(self.weights), "--device", device, "--epochs", str(epochs)]
         self.state = dict(model=model, device=device, epochs=epochs)
-        if model in ("reference31", "stems33", "producer"):
+        if model == "transcribe43":
+            if not dataset or not Path(dataset).is_dir():
+                raise ValueError("Выберите папку с аудиофайлами")
+            self.weights = self.folder / "transcription.json"
+            self.args = [
+                str(self.exe),
+                "-u",
+                "-m",
+                "trainer.transcribe43",
+                "--dataset",
+                str(Path(dataset).resolve()),
+                "--out",
+                str(self.weights),
+            ]
+            self.state.update(dataset=str(Path(dataset).resolve()))
+        elif model in ("reference31", "stems33", "producer"):
             if not dataset or not Path(dataset).is_dir():
                 raise ValueError("Выберите папку с WAV.")
             self.weights = self.folder / (
@@ -90,11 +109,15 @@ class Job:
             self.args[5] = str(self.weights)
             self.args += ["--dataset", str(Path(dataset).resolve())]
             self.state.update(dataset=str(Path(dataset).resolve()), genre="brostep")
-        elif model == "trap42":
+        elif model in ("trap42", "transfer43"):
+            if model == "transfer43" and not all(
+                (ROOT / "data/43" / f).is_file() for f in ("labels.tar.gz", "grooves.json")
+            ):
+                raise ValueError("Подготовьте данные командой python -m trainer.prepare43")
             if not dataset or not Path(dataset).is_dir():
                 raise ValueError("Выберите папку с четырьмя поджанрами Trap")
             self.weights = self.folder / "model.bardtrap"
-            self.args[3] = "trainer.trap42"
+            self.args[3] = "trainer." + model
             self.args[5] = str(self.weights)
             self.args += ["--dataset", str(Path(dataset).resolve())]
             self.state.update(dataset=str(Path(dataset).resolve()), genre="dark-trap")
@@ -156,6 +179,8 @@ class Job:
                 self.save("cancelled")
 
     def preview(self):
+        if self.model == "transcribe43":
+            raise ValueError("MIDI уже записаны рядом с отчётом")
         if self.state["status"] != "ready" or self.proc.poll() is None:
             raise ValueError("Дождитесь завершения обучения.")
         folder = self.folder / ("preview-" + uuid4().hex[:6])
@@ -185,7 +210,7 @@ class Job:
                 cmd += ["--bpm", str(detected["bpm"])]
             if "tonic" in detected:
                 cmd += ["--tonic", str(detected["tonic"]), "--scale", detected["mode"]]
-        elif self.model == "trap42":
+        elif self.model in ("trap42", "transfer43"):
             cmd += ["--trap-model", str(self.weights)]
         elif self.model == "genre":
             cmd += ["--genre-adapter", str(self.weights)]
@@ -268,6 +293,10 @@ def desktop():
     def reset_data(*_):
         cache.pack_forget()
         data.set("")
+        transcribing = list(MODELS)[model.current()] == "transcribe43"
+        device.config(state="disabled" if transcribing else "readonly")
+        epochs.config(state="disabled" if transcribing else "normal")
+        start.config(text="Распознать" if transcribing else "Обучить")
         genre.pack_forget()
         if list(MODELS)[model.current()] == "stems33":
             cache.pack(fill="x", before=graph, pady=4)
@@ -285,6 +314,12 @@ def desktop():
         elif list(MODELS)[model.current()] == "drop36":
             desc.set("Проекты .bard с маркерами Drop")
             epochs.set(64)
+        elif list(MODELS)[model.current()] == "transcribe43":
+            device.current(0)
+            desc.set("Папка WAV / MP3 / FLAC")
+        elif list(MODELS)[model.current()] == "transfer43":
+            desc.set("4 папки MIDI + data/43")
+            epochs.set(40)
         elif list(MODELS)[model.current()] == "trap42":
             desc.set("4 папки MIDI · Trap")
             epochs.set(65)
@@ -298,6 +333,8 @@ def desktop():
         key = list(MODELS)[model.current()]
         if key in (
             "trap42",
+            "transcribe43",
+            "transfer43",
             "expression39",
             "drop36",
             "genre",
@@ -322,7 +359,13 @@ def desktop():
             messagebox.showerror("Корпус", str(e))
 
     def choose_midi():
-        if list(MODELS)[model.current()] == "trap42":
+        if list(MODELS)[model.current()] == "transcribe43":
+            folder = filedialog.askdirectory(title="Исходные записи для транскрипции")
+            if folder:
+                data.set(folder)
+                desc.set("Аудио · " + Path(folder).name[:20])
+            return
+        if list(MODELS)[model.current()] in ("trap42", "transfer43"):
             folder = filedialog.askdirectory(
                 title="Папки trap, dark-trap, hard-trap, trap-metal · MIDI 4/4 (ударные, Bass, Lead)"
             )
@@ -432,9 +475,11 @@ def desktop():
             state.set("Готово · profile.bardref и profile.analysis.json")
         if job.model == "stems33" and job.state["status"] == "ready":
             state.set("Результаты → profile.html для прослушивания · profile.bardref для Studio")
+        if job.model == "transcribe43" and job.state["status"] == "ready":
+            state.set("Готово · Результаты → midi и transcription.json")
         test.config(
             state="normal"
-            if job.model != "producer" and job.state["status"] == "ready"
+            if job.model not in ("producer", "transcribe43") and job.state["status"] == "ready"
             else "disabled"
         )
 
@@ -468,7 +513,17 @@ def desktop():
             start.config(state="disabled")
             stop.config(state="normal")
             test.config(state="disabled")
-            state.set(("Пробная генерация" if sample else "Обучение") + "   ·   " + job.folder.name)
+            state.set(
+                (
+                    "Пробная генерация"
+                    if sample
+                    else "Транскрипция"
+                    if job.model == "transcribe43"
+                    else "Обучение"
+                )
+                + "   ·   "
+                + job.folder.name
+            )
             refresh()
         except Exception as e:
             messagebox.showerror("Bard Trainer", str(e))
@@ -510,6 +565,8 @@ if __name__ == "__main__":
     parser.add_argument("--cache-days", type=int, default=30)
     parser.add_argument("--keep-stems", action="store_true")
     args = parser.parse_args()
+    if args.model == "transcribe43" and args.preview:
+        parser.error("MIDI уже сохраняются в папку результата")
     if args.model == "producer" and args.preview:
         parser.error("Проверяйте профиль на проекте в Studio.")
     if args.model:

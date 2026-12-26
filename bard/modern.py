@@ -520,7 +520,19 @@ def build(
                 ):
                     if track is kick and not kick_enabled:
                         continue
+                    player = cfg.get("player42")
+                    kit = player.kit if player else None
                     for pos in sorted(lane):
+                        note_pitch = pitch
+                        if kit is not None:
+                            if track is snare and pos == 24 and 39 in kit:
+                                note_pitch = 39
+                            if track is snare and pos != 24 and 40 in kit:
+                                note_pitch = 40
+                            if track is perc:
+                                note_pitch = 37 if 37 in kit else 46 if 46 in kit else 45
+                            if track is hats and 46 in kit and pos % 24 == 18:
+                                note_pitch = 46
                         if pos < cutoff * 3:
                             add(
                                 track,
@@ -531,7 +543,7 @@ def build(
                                     * genres.TICK
                                     - 1,
                                 ),
-                                pitch,
+                                note_pitch,
                                 (vel - 24 if pos % 3 else vel - 13 if pos % 12 else vel + 6)
                                 if genres.CATALOG[profile_key]["family"] == "trap" and track is hats
                                 else vel
@@ -920,7 +932,7 @@ def main():
             planned = forms(seed)[0]
         player = None
         if trap_layers:
-            player = trap42.Player(trap_layers, a.genre, seed)
+            player = trap42.Player(trap_layers, a.genre, seed, a.bpm)
             ensemble.stats["player42"] = player
         song, report = build(
             net,
@@ -965,6 +977,7 @@ def main():
                     player.lines if player else None,
                 )
                 if player:
+                    report["kit43"] = player.kit
                     report["trap42"] = dict(bars=len(player.lines), custom=bool(a.trap_model))
                     ensemble.stats.pop("player42", None)
             report["_synth35"] = (

@@ -17,7 +17,7 @@ public partial class MainWindow
             catch (System.Security.SecurityException) { }
         using var proc = Process.GetCurrentProcess();
         var report = new StringBuilder();
-        report.AppendLine($"Bard Studio 4.2 · {DateTime.Now:yyyy-MM-dd HH:mm}");
+        report.AppendLine($"Bard Studio 4.3 · {DateTime.Now:yyyy-MM-dd HH:mm}");
         report.AppendLine($"{RuntimeInformation.OSDescription} · {RuntimeInformation.ProcessArchitecture} · {cpu} · логических процессоров {Adaptive.Threads}");
         report.AppendLine($"Доступно среде .NET {Adaptive.Ram / (double)(1L << 30):0.0} ГиБ. Редактор без движка {proc.WorkingSet64 >> 20} МиБ, пик {proc.PeakWorkingSet64 >> 20} МиБ.");
         report.AppendLine($"Режим {layoutOptions.Profile} → {ModeTitle()}");

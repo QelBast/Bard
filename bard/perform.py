@@ -82,7 +82,7 @@ def render(project, report, directory, feel, swing, sound):
         key = core["genre"]
         used = {}
         for i, sample in enumerate(
-            kit(key, folder, seed, kit37) if "genre_core" in report else [], 1
+            kit(key, folder, seed, kit37, report.get("kit43")) if "genre_core" in report else [], 1
         ):
             if i in data.get("pinned", []) or str(i) in mix:
                 continue

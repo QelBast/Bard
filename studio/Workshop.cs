@@ -188,7 +188,7 @@ public partial class MainWindow
             job = new();
             parameters.IsEnabled = workspace.IsEnabled = mixer.IsEnabled = library.IsEnabled = generate.IsEnabled = false;
             preview.Content = "Отмена";
-            Message(action switch { "continue" => "Bard Small пишет продолжение…", "sample" => "Подготавливаю семпл…", _ => "Читаю MIDI…" });
+            Message(action switch { "transcribe" => "Распознаю ноты и ритм на CPU…", "continue" => "Bard Small пишет продолжение…", "sample" => "Подготавливаю семпл…", _ => "Читаю MIDI…" });
             if (action == "continue") { path = temp + ".bard"; session.Song.Save(path); }
             await Backend.Run(["-m", "bard.workshop", action, path, temp, .. args], job.Token);
             accept(temp);
@@ -307,6 +307,7 @@ public partial class MainWindow
                 displayedTrack=0;versions.Current=null;piano.Layers.Clear();session.Open(Song.Blank());name="Новый проект";SetView(0);
                 Message("Нарисуйте мелодию в сетке и откройте «Клипы», чтобы написать продолжение.");
             }),Item("Открыть .bard или MIDI    Ctrl+O",()=>_=Open()),
+            Item("Аудио в MIDI…",()=>_=PickAudio43()),
             Item("Аудиореференсы",()=>_=References()),
             Item("AI-ассистент",()=>_=AssistantHub()),
             Item("Проекты и дубликаты",()=>_=StorageDialog()),

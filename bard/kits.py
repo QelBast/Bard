@@ -68,7 +68,7 @@ def read_wave(path):
         return np.interp(np.arange(0, len(audio), rate / RATE), np.arange(len(audio)), audio)
 
 
-def kit(key, folder, seed, design="classic"):
+def kit(key, folder, seed, design="classic", extras=None):
     files = []
     if folder:
         folder = Path(folder)
@@ -114,7 +114,7 @@ def kit(key, folder, seed, design="classic"):
         if layered:
             from .drums37 import hit
 
-            audio = hit(key, i, seed, design)
+            audio = hit(key, i, seed, design, extras)
             name += f" · {design} 37"
         elif audio is None:
             audio = built_in(key, i)

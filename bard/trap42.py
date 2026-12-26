@@ -8,7 +8,21 @@ import numpy as np
 KEYS = ("trap", "dark-trap", "hard-trap", "trap-metal")
 SCHEMA = "bard.trap/1"
 SIZES = (297, 96, 96, 480)
-DEFAULT = Path(__file__).with_name("trap42.bardtrap")
+DEFAULT = Path(__file__).with_name("trap43.bardtrap")
+
+
+class Layers(list):
+    kit = None
+
+
+def choose_kit(layers, bpm, seed):
+    if getattr(layers, "kit", None) is None:
+        return None
+    w, b, v, c = layers.kit
+    x = np.array([(bpm - 140) / 40, 1.0, 1.0, 1.0])
+    logits = v @ np.tanh(w @ x + b) + c
+    mask = int((logits + np.random.default_rng(seed + 4300).gumbel(size=16)).argmax())
+    return [note for i, note in enumerate((37, 39, 40, 46)) if mask & (1 << i)]
 
 
 def features(key, bar, strong, prev):
@@ -23,7 +37,14 @@ def load(path=DEFAULT):
     obj = json.loads(path.read_bytes())
     if obj.get("schema") != SCHEMA or obj.get("genres") != list(KEYS):
         raise ValueError("Неверная версия модели Trap")
-    layers = []
+    layers = Layers()
+    if "kit43" in obj:
+        params = [np.asarray(t, dtype="f") for t in obj["kit43"]]
+        if [v.shape for v in params] != [(32, 4), (32,), (16, 32), (16,)] or any(
+            not np.isfinite(v).all() or abs(v).max() > 100 for v in params
+        ):
+            raise ValueError("Неверные веса ударных")
+        layers.kit = params
     for layer, a, b in zip(obj["layers"], SIZES[:-1], SIZES[1:], strict=True):
         w, bias = (np.asarray(v, dtype="f") for v in layer)
         if (
@@ -45,7 +66,8 @@ def predict(layers, x):
 
 
 class Player:
-    def __init__(self, layers, key, seed):
+    def __init__(self, layers, key, seed, bpm=140):
+        self.kit = choose_kit(layers, bpm, seed + KEYS.index(key))
         self.layers = layers
         self.key = key
         self.rng = np.random.default_rng(seed + 4200)

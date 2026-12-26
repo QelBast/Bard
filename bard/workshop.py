@@ -196,12 +196,17 @@ def complete(song, index, start, stop, count, seed, network):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["midi", "sample", "continue"])
+    parser.add_argument("action", choices=["midi", "sample", "continue", "transcribe"])
     parser.add_argument("source", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("args", type=int, nargs="*")
     args = parser.parse_args()
-    if args.action == "midi":
+    if args.action == "transcribe":
+        from .transcribe43 import MODES, convert
+
+        mode, bpm, sensitivity = args.args
+        convert(args.source, MODES[mode], bpm, sensitivity).save(args.out)
+    elif args.action == "midi":
         midi(args.source).save(args.out)
     else:
         payload = (

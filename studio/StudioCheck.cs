@@ -75,6 +75,9 @@ static class StudioCheck
             }
             return;
         }
+        var audioOptions = w.TranscriptionOptions("Dark Trap · 132 BPM.wav"); Pump();
+        using (var frame = w.TranscriptionWindow!.CaptureRenderedFrame()!) frame.Save(Path.Combine(dir, "transcribe43.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        w.TranscriptionWindow!.Close(false); Pump(); Check(audioOptions.IsCompleted, "Audio options");
         var bassTask = w.BassDesigner(6); Pump();
         using (var frame = w.BassWindow!.CaptureRenderedFrame()!) frame.Save(Path.Combine(dir, "sound37.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
         w.SynthTabs!.SelectedIndex = 1; Pump();
@@ -722,6 +725,9 @@ static class StudioCheck
             string mix = Path.Combine(dir, "sketch.wav");
             Wait(w.RenderAudio(true, mix));
             Check(File.ReadAllBytes(mix).Skip(44).Any(b => b != 0), "Sampler WAV");
+            var beforeRecognition = session.Song;
+            Wait(w.Transcribe(wav, 1, 129, 75));
+            Check(session.Song != beforeRecognition && session.Song.Bpm == 129 && session.Song.Tracks[1].Notes.Count > 0, "Audio to MIDI");
             Click(new Point(158, 93)); Capture("sampler"); session.MarkSaved();
         }
         Check(MainWindow.Route("Улучши переход") == 4 && MainWindow.Route("Измени бас") == 2 && MainWindow.Route("Сравни аранжировки") == 3 && MainWindow.Route("Хочу техно") == 1, "Hub routing");

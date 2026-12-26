@@ -1,0 +1,21 @@
+Bard Studio 4.3 — third-party model and training data
+
+Basic Pitch 0.4.0, Copyright 2022 Spotify AB. Apache License 2.0.
+Unmodified ONNX model (icassp_2022/nmp.onnx), renamed basic_pitch.onnx.
+https://github.com/spotify/basic-pitch
+See BASIC-PITCH-LICENSE.txt. Decoder and project integration are implemented in Bard.
+
+WaivOps and Patchbanks (2025). WaivOps HH-TRP: Open Audio Resources
+for Machine Learning in Music. https://doi.org/10.5281/zenodo.15734094
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Derived tempo and instrument presence features from JSON metadata for
+the conditional kit head in trap43.bardtrap. No HH-TRP recordings included.
+
+GrooveSteps Drum Patterns, CC0. Kick, snare and hat grids used as auxiliary training targets.
+https://huggingface.co/datasets/Janady07/groovesteps-drum-patterns
+
+Keyboardia CC0 one-shots: TR-808 (Michael Fischer, CC0 repackage) and
+Virtuosity Drums (Versilian Studios and Karoryfer Samples).
+https://github.com/adewale/keyboardia/blob/aa67598560f8eaf2509a3ad4bc73edee2f8bea8a/app/public/instruments/LICENSE.md
+Trained hits43.npz on resampled and augmented percussion with synthetic accompaniment.
+CC0 https://creativecommons.org/publicdomain/zero/1.0/
