@@ -733,6 +733,10 @@ def main():
     parser.add_argument("--legacy46", action="store_true")
     from .lab54 import CONTROLS, FAMILIES
 
+    parser.add_argument("--legacy54", action="store_true")
+    parser.add_argument("--rhythm55", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--realism55", type=int, default=72, choices=range(101), metavar="0..100")
+    parser.add_argument("--realism-profile", type=Path)
     parser.add_argument("--legacy53", action="store_true")
     parser.add_argument("--phrasing54", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--lab-profile", type=Path)
@@ -1006,6 +1010,8 @@ def main():
             stem["transitions"] if stem and a.ref_harmony else None,
         )
         if a.genre in genres.CATALOG:
+            if a.realism_profile and not context:
+                report["_realism_profile"] = a.realism_profile
             if a.lab_profile and not context:
                 report["_lab_profile"] = a.lab_profile
             if a.designer_profile and not context:
@@ -1181,6 +1187,7 @@ def main():
                 "drop_profile",
                 "reference31",
                 "kit_folder",
+                "realism_profile",
                 "lab_profile",
                 "designer_profile",
                 "voice_preset",

@@ -82,6 +82,8 @@ def publish(folder, library, amount=1.0, base=None, mix=None):
         raise ValueError(
             "В Studio выберите Trap и откройте «Звук» → «Профиль фраз» → model.bardevo."
         )
+    if model == "realism55":
+        raise ValueError("В Studio выберите «Звук» → «Ритм и игра» → «Открыть банк».")
     if model == "lab54":
         raise ValueError("В Studio выберите «Звук» → «Лаборатория» → «Загрузить профиль».")
     if model == "designer53":

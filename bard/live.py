@@ -12,7 +12,17 @@ from pathlib import Path
 
 import numpy as np
 
-from . import designer53, expression39, lab54, punch50, resynth37, synth35, synth38, timbre52
+from . import (
+    designer53,
+    expression39,
+    lab54,
+    punch50,
+    realism55,
+    resynth37,
+    synth35,
+    synth38,
+    timbre52,
+)
 from .bass import VOICES, synth
 from .preview import RATE, voice
 
@@ -68,6 +78,9 @@ class Channel:
         )
         self.factor = factor
         self.sample = None
+        self.curves = {}
+        self.performance = None
+        self.profile55 = None
         self.automated = set()
         self.notes = sorted(
             [(round(n.start * factor), round(n.end * factor), n) for n in track.notes],
@@ -83,6 +96,15 @@ class Channel:
         self.processor = None
         self.reset = True
 
+    def response55(self, profile):
+        self.profile55 = profile
+        if profile and "realism55" in self.curves and "type54" in self.curves:
+            family = realism55.FAMILIES[round(4 * self.curves["type54"][1, 0])]
+            weights, samples = profile
+            self.performance = realism55.prepare(
+                self.notes, self.rate, family, weights, samples.get(family, {})
+            )
+
     def configure(self, settings):
         self.settings = settings
         self.lookback = max(
@@ -93,6 +115,8 @@ class Channel:
             for k, points in settings.get("curves", {}).items()
             if points
         }
+        if self.profile55 and self.performance is None:
+            self.response55(self.profile55)
         self.drops48 = []
         if "rise" in self.curves and "impact48" in self.curves:
             ticks, levels = self.curves["rise"]
@@ -378,6 +402,10 @@ class Channel:
                     self.sample[:, i] * (1 - frac)
                     + self.sample[:, np.minimum(i + 1, self.sample.shape[1] - 1)] * frac
                 )
+                if "impact55" in self.curves:
+                    data = data + 0.20 * value("impact55")[
+                        lo - start : hi - start
+                    ] * realism55.percussion((frames - a) / self.rate, self.kick)
                 if punch is not None:
                     data = punch50.transient(
                         data, (frames - a) / self.rate, punch[lo - start : hi - start], self.kick
@@ -397,6 +425,9 @@ class Channel:
             if self.lab54:
                 lab = [value(k) for k in lab54.CONTROLS]
                 kind = int(np.clip(round(4 * self.curves["type54"][1, 0]), 0, 4))
+            amount55 = (
+                value("realism55") if self.performance and "realism55" in self.curves else None
+            )
             layer = None
             if all(k in self.curves for k in (*designer53.PARAMS, "mix53", "family53")):
                 layer = [value(k) for k in (*designer53.PARAMS, "mix53")]
@@ -457,6 +488,16 @@ class Channel:
                             self.rate,
                         )
                         tone = tone * (1 - controls[0]) + osc
+                    if amount55 is not None:
+                        tone = realism55.play(
+                            tone,
+                            note,
+                            t,
+                            elapsed,
+                            (b - a) / self.rate,
+                            self.performance[id(note)],
+                            amount55[region],
+                        )
                     level = {"pad": 0.42, "chords": 0.52, "counter": 0.75, "arp": 0.66}.get(
                         self.role, 0.94
                     )
@@ -554,6 +595,12 @@ class Channel:
                     if preset == "808" and note.pitch <= 37:
                         phase += hz * 0.037 * (1 - np.exp(-65 * t))
                     clean[region] += np.sin(2 * np.pi * phase) * env * (note.velocity / 127)
+                if bass and "impact55" in self.curves:
+                    hz = 440 * 2 ** ((note.pitch - 69) / 12)
+                    attack = np.sin(4 * np.pi * hz * (clock + 0.012 * (1 - np.exp(-70 * t))))
+                    signal = signal + 0.19 * value("impact55")[region] * attack * np.exp(
+                        -13 * t
+                    ) * np.minimum(1, 400 * t) * np.clip(1 - (t - (b - a) / self.rate) * 50, 0, 1)
                 mono[region] += signal * (note.velocity / 127)
             if bass and "edge47" in self.curves:
                 edge = value("edge47")
@@ -641,6 +688,12 @@ class Engine:
         self.update(settings)
 
     def attach(self, path):
+        response = json.loads(Path(path).read_bytes()).get("realism55")
+        if response:
+            weights, raw = realism55.validate(response)
+            profile = weights, {k: realism55.decode(v) for k, v in raw.items()}
+            for channel in self.channels.values():
+                channel.response55(profile)
         for key, data in samples(path).items():
             if key in self.channels:
                 self.channels[key].sample = data
@@ -766,6 +819,8 @@ def stream(silent=False):
                         new = Channel(track, engine.factor, engine.delay, rate)
                         new.monitor = Monitor()
                         new.sample = engine.channels[key].sample
+                        new.curves = engine.channels[key].curves
+                        new.response55(engine.channels[key].profile55)
                         new.plugins = engine.channels[key].plugins
                         engine.channels[key] = new
                 if "channels" in msg:

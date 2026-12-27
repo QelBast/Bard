@@ -125,6 +125,9 @@ static class StudioCheck
         w.SynthTabs.SelectedIndex = 8; Pump();
         Check(w.BassWindow!.GetVisualDescendants().OfType<Button>().Any(b => b.Content?.ToString() == "Загрузить профиль"), "Sound Lab");
         using (var frame = w.BassWindow!.CaptureRenderedFrame()!) frame.Save(Path.Combine(dir, "lab54.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        w.SynthTabs.SelectedIndex = 9; Pump();
+        Check(w.BassWindow!.GetVisualDescendants().OfType<Button>().Any(b => b.Content?.ToString() == "Открыть банк"), "Performance bank");
+        using (var frame = w.BassWindow!.CaptureRenderedFrame()!) frame.Save(Path.Combine(dir, "realism55.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
         w.SynthTabs.SelectedIndex = 6; Pump();
         Check(w.BassWindow!.GetVisualDescendants().OfType<Button>().Any(b => b.Content?.ToString() == "Профиль тембров"), "Timbre controls");
         using (var frame = w.BassWindow!.CaptureRenderedFrame()!) frame.Save(Path.Combine(dir, "timbre52.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());

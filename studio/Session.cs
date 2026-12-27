@@ -18,6 +18,7 @@ public record PluginPatch(string File, string? Name, bool Instrument, bool Bypas
 public record ChannelMix(int Level = 85, int Pan = 0, int Echo = 0, string Instrument = "auto", PluginPatch[]? Plugins = null, SampleData? Sample = null, int Low = 0, int Mid = 0, int High = 0, int Compression = 0);
 public record Song(int Version, int Ppq, List<Part> Tracks, int Pickup)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public JsonElement? Realism55 { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public HookReport? HookComposer { get; init; }
     public HashSet<int> Pinned { get; init; } = new();
     public Dictionary<int, ChannelMix> StudioMix { get; init; } = new();

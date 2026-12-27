@@ -10,8 +10,8 @@ from bard.core import read_midi
 from bard.trap42 import KEYS
 
 
-def check(root, generate=False, render=False, lab=False):
-    before, after = ("53", "54") if lab else ("52", "53")
+def check(root, generate=False, render=False, lab=False, realism=False):
+    before, after = ("54", "55") if realism else ("53", "54") if lab else ("52", "53")
     for i, key in enumerate(KEYS):
         form = None
         for version in (before, after):
@@ -47,6 +47,8 @@ def check(root, generate=False, render=False, lab=False):
                     "--sound",
                     "auto",
                 ]
+                if version == "54":
+                    cmd += ["--legacy54"]
                 if version == "53":
                     cmd += ["--legacy53"]
                 if version == "52":
@@ -54,14 +56,21 @@ def check(root, generate=False, render=False, lab=False):
                 subprocess.run(cmd, check=True)
             report = json.loads((out / "arrangement.json").read_text(encoding="utf8"))
             assert ("designer53" in report) == (version != "52")
-            assert ("lab54" in report) == (version == "54")
+            assert ("lab54" in report) == (version in ("54", "55"))
+            assert ("realism55" in report) == (version == "55")
             sections = [(r["name"], r["first_bar"] - 1, r["bars"]) for r in report["sections"]]
             if form is not None:
                 assert sections == form
             form = sections
             song = read_midi(out / "track.mid")
             if version == after:
-                if lab:
+                if realism:
+                    info = report["rhythm55"]
+                    assert info["after"] < info["before"] and info["chords"] > 0
+                    assert len(song.tracks[8].notes) < len(
+                        read_midi(root / key / before / "track.mid").tracks[8].notes
+                    )
+                if lab or realism:
                     assert report["phrasing54"]["phrases"] and "lead" in report["lab54"]["families"]
                     assert (
                         song.tracks[8].notes
@@ -100,5 +109,6 @@ if __name__ == "__main__":
     parser.add_argument("--generate", action="store_true")
     parser.add_argument("--render", action="store_true")
     parser.add_argument("--lab", action="store_true", help="Compare 5.3 and 5.4")
+    parser.add_argument("--realism", action="store_true", help="Compare 5.4 and 5.5")
     args = parser.parse_args()
-    check(args.root, args.generate, args.render, args.lab)
+    check(args.root, args.generate, args.render, args.lab, args.realism)

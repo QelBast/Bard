@@ -69,6 +69,7 @@ class Project:
             raise ValueError("Unknown project version")
         data.pop("pinned", None)
         data.pop("hook_composer", None)  # Studio-only generation report
+        data.pop("realism55", None)
         data.pop("studio_mix", None)  # Studio-only controls, never load plugins here
         for t in data["tracks"]:
             t.pop("cuts", None)

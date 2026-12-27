@@ -30,11 +30,12 @@ def render(project, report, directory, feel, swing, sound):
         end = start + project.ppq * 16
         original = [n for n in lead.notes if start <= n.start < end]
     pins = report.pop("_pins", None)
-    from . import designer53, lab54, timbre52
+    from . import designer53, lab54, realism55, timbre52
 
     timbre52.arrange(project, report, seed)
     designer53.arrange(project, report)
     lab54.arrange(project, report)
+    realism55.arrange(project, report)
     humanize(project, report["sections"], seed, feel, swing)
     if locked:
         lead.notes = sorted(original + [n for n in lead.notes if not start <= n.start < end])
@@ -215,6 +216,7 @@ def render(project, report, directory, feel, swing, sound):
         lab54.design(data, report)
         for i, lanes in lanes50.items():
             data["tracks"][i].setdefault("curves", {}).update(lanes)
+        realism55.design(data, report)
         amount48 = report.pop("_fx48", 0)
         if selected and amount48 and 4 not in data.get("pinned", []) and "4" in used:
             times = {}

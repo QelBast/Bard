@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AvaloniaTelemetryEnabled>false</AvaloniaTelemetryEnabled>
     <NuGetAudit>false</NuGetAudit>
-    <Version>5.4.0</Version>
+    <Version>5.5.0</Version>
     <AssemblyName>BardStudio</AssemblyName>
     <RootNamespace>BardStudio</RootNamespace>
   </PropertyGroup>
