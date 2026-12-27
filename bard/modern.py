@@ -733,6 +733,12 @@ def main():
     parser.add_argument("--legacy46", action="store_true")
     from .lab54 import CONTROLS, FAMILIES
 
+    parser.add_argument("--legacy55", action="store_true")
+    parser.add_argument("--composer56", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--transitions56", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--density56", type=int, default=45, choices=range(101), metavar="0..100")
+    parser.add_argument("--tension56", type=int, default=57, choices=range(101), metavar="0..100")
+    parser.add_argument("--harmony-profile", type=Path)
     parser.add_argument("--legacy54", action="store_true")
     parser.add_argument("--rhythm55", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--realism55", type=int, default=72, choices=range(101), metavar="0..100")
@@ -1010,6 +1016,8 @@ def main():
             stem["transitions"] if stem and a.ref_harmony else None,
         )
         if a.genre in genres.CATALOG:
+            if a.harmony_profile and not context:
+                report["_harmony_profile"] = a.harmony_profile
             if a.realism_profile and not context:
                 report["_realism_profile"] = a.realism_profile
             if a.lab_profile and not context:
@@ -1187,6 +1195,7 @@ def main():
                 "drop_profile",
                 "reference31",
                 "kit_folder",
+                "harmony_profile",
                 "realism_profile",
                 "lab_profile",
                 "designer_profile",

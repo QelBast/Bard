@@ -248,7 +248,7 @@ public partial class MainWindow
         {
             try
             {
-                var sizes = await Task.Run(() => (DiskUsage(Path.Combine(UserHome, "versions")), DiskUsage(Path.Combine(Backend.Root, "runs", "studio"))));
+                var sizes = await Task.Run(() => (DiskUsage(Path.Combine(UserHome, "versions")), DiskUsage(Path.Combine(UserHome, "Projects"))));
                 storage.Text = $"Версии {sizes.Item1 / (double)AudioCache.MiB:0.#} МБ   ·   Генерации {sizes.Item2 / (double)AudioCache.MiB:0.#} МБ   ·   В лимит кэша не входят";
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { storage.Text = "Не удалось измерить объём проектов."; }

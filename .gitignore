@@ -24,3 +24,5 @@ output/
 .env*
 *.pyc
 checks/*.txt
+/maintenance/bin/
+/maintenance/obj/

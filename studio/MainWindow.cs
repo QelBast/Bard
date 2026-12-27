@@ -158,7 +158,7 @@ public partial class MainWindow : Window
         var foot = PanelBox(Line("Auto,*,Auto", layers, Txt("Alt + щелчок по слою — сменить партию", 12, Muted), Row(vel, velocity, delete)), new(15, 0));
         workspace = Workshop(rollHeader, foot);
         var main = BuildDock(side);
-        Content = Stack("63,*,31", header, main, PanelBox(Line("Auto,*,Auto,Auto", Txt("BARD   /   5.5", 11, Mint, true), status, Row(Btn("Версии", () => _ = VersionDialog(), "plain"), layoutMenu, Btn("Модели", () => _ = ModelDialog(), "plain")), levelMeter), new(18, 0), "#161A1D"));
+        Content = Stack("63,*,31", header, main, PanelBox(Line("Auto,*,Auto,Auto", Txt("BARD   /   5.6", 11, Mint, true), status, Row(Btn("Версии", () => _ = VersionDialog(), "plain"), layoutMenu, Btn("Модели", () => _ = ModelDialog(), "plain")), levelMeter), new(18, 0), "#161A1D"));
         grid.SelectionChanged += (_, _) => { session.Step = grid.SelectedIndex switch { 0 => 240, 2 => 60, 3 => 160, 4 => 80, 5 => 40, _ => 120 }; piano.InvalidateVisual(); };
         zoom.SelectionChanged += (_, _) => { session.Bars = 2 << zoom.SelectedIndex; session.Choose(session.Index, session.Page * session.Song.Bar); Refresh(); };
         genre.SelectionChanged += (_, _) => { if (!updating && genre.SelectedIndex >= 0) { promptApplied = prompt.Text; tempo.Text = Recipe.Tempos[genre.SelectedIndex].ToString(); mode.SelectedIndex = Recipe.Scales[genre.SelectedIndex]; } };
@@ -218,7 +218,7 @@ public partial class MainWindow : Window
         RefreshWorkshop(); player.Update(session, loop);
         if (displayedTrack != session.Index && sounds.Classes.Contains("tabOn")) LibraryView();
         if (displayedTrack != session.Index && mixer.IsVisible && switchMix.Classes.Contains("tabOn")) DrawMixer();
-        Title = "Bard Studio 5.5  ·  " + name + (session.Dirty ? " *" : "");
+        Title = "Bard Studio 5.6  ·  " + name + (session.Dirty ? " *" : "");
         ToolTip.SetTip(projectName, name); projectName.Text = name + (session.Dirty ? "  •" : "");
         stats.Text = $"{session.Song.Bpm} BPM     /     4⁄4     /     {session.Song.End / session.Song.Bar} тактов";
         part.Text = Ru(session.Part.Name); part.Foreground = Ink(Hue(session.Index));
@@ -287,7 +287,7 @@ public partial class MainWindow : Window
             SnapshotNow(choice == null ? "До генерации" : "До перестройки");
             var parent = versions.Current;
             if (!File.Exists(Backend.Python)) throw new InvalidOperationException("Для генерации откройте приложение из папки Bard с установленным движком и весами.");
-            var path = Path.Combine(Backend.Root, "runs", "studio", DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..5]);
+            var path = Path.Combine(UserHome, "Projects", DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..5]);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             switchCreate.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             preview.IsEnabled = false; job = new(); sounds.IsEnabled = switchMix.IsEnabled = switchCreate.IsEnabled = false;

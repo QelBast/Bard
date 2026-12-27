@@ -161,7 +161,7 @@ public partial class MainWindow
             if (Result != null) first = Random.Shared.Next(0, 99999991);
             if (first > 100000000 - total) { Notice("Уменьшите номер варианта для серии."); return; }
             string priority = new[] { "balanced", "theme", "dance" }[focus.SelectedIndex];
-            var root = Path.Combine(Backend.Root, "runs", "studio", "Director-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..6]);
+            var root = Path.Combine(UserHome, "Projects", "Director-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N")[..6]);
             work = new();
             open.IsEnabled = arc.IsEnabled = focus.IsEnabled = count.IsEnabled = folder.IsEnabled = false;
             compare.IsEnabled = reset.IsEnabled = personalize.IsEnabled = rows.IsEnabled = false; foreach (var b in ratings) b.IsEnabled = false; start.Content = "Остановить";

@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Version>5.5.0</Version>
-    <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
+    <Version>5.6.0</Version>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
@@ -11,12 +12,14 @@
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <Target Name="BuildManuals" BeforeTargets="PrepareForBuild">
+    <Exec WorkingDirectory="$(MSBuildProjectDirectory)/.." Command="dotnet publish maintenance -c Release --disable-build-servers -p:RuntimeFrameworkVersion=$(RuntimeFrameworkVersion) -o runs/Maintenance56" />
     <Exec WorkingDirectory="$(MSBuildProjectDirectory)/.." Command="pwsh -NoProfile -File docs/build.ps1" />
   </Target>
   <ItemGroup>
     <EmbeddedResource Include="../output/pdf/Bard-Studio-RU.pdf" LogicalName="Bard-Studio-RU.pdf" />
     <EmbeddedResource Include="../output/pdf/Bard-Bridge-RU.pdf" LogicalName="Bard-Bridge-RU.pdf" />
     <EmbeddedResource Include="../output/pdf/Bard-Trainer-RU.pdf" LogicalName="Bard-Trainer-RU.pdf" />
-    <EmbeddedResource Include="../runs/StudioPayload55.zip" LogicalName="payload.zip" />
+    <EmbeddedResource Include="../runs/Maintenance56/BardMaintenance.exe" LogicalName="BardMaintenance.exe" />
+    <EmbeddedResource Include="../runs/StudioPayload56.zip" LogicalName="payload.zip" />
   </ItemGroup>
 </Project>

@@ -37,6 +37,7 @@ MODELS = {
     "groove51": "Грув · исполнение ударных",
     "punch50": "Бас 808 · длительность нот",
     "evolution49": "Развитие аранжировки · Trap",
+    "harmony56": "Ритм и гармония · MIDI",
     "realism55": "Исполнение · мультисемплы",
     "lab54": "Лаборатория · ноты WAV",
     "designer53": "Инструменты · пресеты",
@@ -83,11 +84,13 @@ class Job:
             self.args += ["--out"]
         self.args += [str(self.weights), "--device", device, "--epochs", str(epochs)]
         self.state = dict(model=model, device=device, epochs=epochs)
-        if model in ("sample48", "timbre52", "designer53", "lab54", "realism55"):
+        if model in ("sample48", "timbre52", "designer53", "lab54", "realism55", "harmony56"):
             if genre and genre not in TRAP_KEYS:
                 raise ValueError("Выберите жанр Trap")
             self.weights = self.folder / (
-                "model.bardplay"
+                "model.bardharmony"
+                if model == "harmony56"
+                else "model.bardplay"
                 if model == "realism55"
                 else "model.bardlab"
                 if model == "lab54"
@@ -110,6 +113,8 @@ class Job:
                 str(epochs),
             ]
             self.state.update(genre=genre or "dark-trap")
+            if model == "harmony56":
+                self.args += ["--genre", self.state["genre"]]
             if dataset:
                 if not Path(dataset).is_dir():
                     raise ValueError("Укажите папку жанров")
@@ -337,6 +342,8 @@ class Job:
             cmd += ["--punch-profile", str(self.weights)]
         elif self.model == "evolution49":
             cmd += ["--evolution-profile", str(self.weights)]
+        elif self.model == "harmony56":
+            cmd += ["--harmony-profile", str(self.weights), "--sound", "auto"]
         elif self.model == "realism55":
             cmd += ["--realism-profile", str(self.weights), "--sound", "auto"]
         elif self.model == "lab54":
@@ -520,6 +527,7 @@ def desktop():
             "groove51",
             "sample48",
             "timbre52",
+            "harmony56",
             "realism55",
             "lab54",
             "designer53",
@@ -539,6 +547,10 @@ def desktop():
             if lab:
                 desc.set("Ноты WAV · keys/60.wav")
             realism = list(MODELS)[model.current()] == "realism55"
+            if list(MODELS)[model.current()] == "harmony56":
+                desc.set("MIDI 4/4 · мелодия и аккорды")
+                epochs.set(60)
+                return
             if realism:
                 desc.set("WAV · guitar/60_90_1.wav")
             epochs.set(
@@ -559,6 +571,7 @@ def desktop():
             "trap42",
             "sample48",
             "timbre52",
+            "harmony56",
             "realism55",
             "lab54",
             "designer53",
@@ -596,6 +609,12 @@ def desktop():
             messagebox.showerror("Корпус", str(e))
 
     def choose_midi():
+        if list(MODELS)[model.current()] == "harmony56":
+            folder = filedialog.askdirectory(title="Ритм и гармония · MIDI 4/4")
+            if folder:
+                data.set(folder)
+                desc.set("MIDI · " + Path(folder).name[:18])
+            return
         if list(MODELS)[model.current()] == "realism55":
             folder = filedialog.askdirectory(
                 title="Мультисемплы · keys, guitar, bell, strings, flute"
@@ -781,6 +800,11 @@ def desktop():
                     else "Проверьте dataset.json · мало примеров"
                 )
             )
+        if job.model == "harmony56" and job.state["status"] == "ready":
+            m = json.loads(job.weights.read_bytes())["metrics"]
+            state.set(
+                f"Эпоха {m['epoch']} · Своих тактов {m['custom']} · MAE {m['mae']:.4f} · model.bardharmony"
+            )
         if job.model == "realism55" and job.state["status"] == "ready":
             m = json.loads(job.weights.read_bytes())["metrics"]
             state.set(
@@ -848,12 +872,14 @@ def desktop():
                     "groove51",
                     "sample48",
                     "timbre52",
+                    "harmony56",
                     "realism55",
                     "lab54",
                     "designer53",
                 ) and list(MODELS)[model.current()] in (
                     "sample48",
                     "timbre52",
+                    "harmony56",
                     "realism55",
                     "lab54",
                     "designer53",
@@ -882,6 +908,7 @@ def desktop():
                             "groove51",
                             "sample48",
                             "timbre52",
+                            "harmony56",
                             "realism55",
                             "lab54",
                             "designer53",

@@ -30,12 +30,13 @@ def render(project, report, directory, feel, swing, sound):
         end = start + project.ppq * 16
         original = [n for n in lead.notes if start <= n.start < end]
     pins = report.pop("_pins", None)
-    from . import designer53, lab54, realism55, timbre52
+    from . import designer53, harmony56, lab54, realism55, timbre52
 
     timbre52.arrange(project, report, seed)
     designer53.arrange(project, report)
     lab54.arrange(project, report)
     realism55.arrange(project, report)
+    harmony56.arrange(project, report)
     humanize(project, report["sections"], seed, feel, swing)
     if locked:
         lead.notes = sorted(original + [n for n in lead.notes if not start <= n.start < end])

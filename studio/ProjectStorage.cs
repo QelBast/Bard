@@ -126,7 +126,7 @@ public partial class MainWindow
         var folder = Txt("Генерации и история версий", 13, Mint, true);
         var modes = List(["Проекты", "Дубликаты", "Архивы"], 0);
         var root = Path.Combine(UserHome, "archives");
-        string[] roots = [Path.Combine(Backend.Root, "runs", "studio"), Path.Combine(UserHome, "versions")];
+        string[] roots = [Path.Combine(UserHome, "Projects"), Path.Combine(UserHome, "versions")];
         if (testRoot != null) { roots = [testRoot]; folder.Text = "Тестовые проекты"; }
         StorageScan scan = new([], [], 0);
         var check = Btn("Проверить", () => { }, "primary");
