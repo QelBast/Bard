@@ -19,7 +19,7 @@ i{flex:1;height:24px;border-radius:4px}i:nth-child(4n+1){margin-left:6px}
 span{background:#263236;padding:10px;border-radius:6px}small{display:block;margin-bottom:3px}
 @media(max-width:800px){.table{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:500px){.table{grid-template-columns:repeat(2,1fr)}}</style>
-<small>BARD TRAINER &nbsp; / &nbsp; 5.3</small><h1>Анализ партий</h1>
+<small>BARD TRAINER &nbsp; / &nbsp; 5.4</small><h1>Анализ партий</h1>
 <p>Оценки для постоянного темпа и размера 4/4. Яркость показывает силу акцента. Нумерация шагов начинается с предполагаемой сильной доли.</p>"""
     ]
     if patch is not None:

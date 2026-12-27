@@ -74,12 +74,18 @@ def train(root, out, device, epochs):
     torch.set_num_threads(2)
     rows, val, count = bank(root)
 
+    fit(rows, val, count, out, device, epochs, SCHEMA, 48)
+
+
+def fit(rows, val, count, out, device, epochs, schema, hidden):
     def tensors(items):
         return [torch.tensor(np.stack(a), dtype=torch.float32, device=device) for a in zip(*items)]
 
     x, y = tensors(rows)
     vx, vy = tensors(val)
-    net = nn.Sequential(nn.Linear(16, 48), nn.Tanh(), nn.Linear(48, 8), nn.Sigmoid()).to(device)
+    net = nn.Sequential(
+        nn.Linear(x.shape[1], hidden), nn.Tanh(), nn.Linear(hidden, y.shape[1]), nn.Sigmoid()
+    ).to(device)
     opt = torch.optim.AdamW(net.parameters(), lr=0.008)
     best = float("inf")
     for epoch in range(epochs):
@@ -99,7 +105,7 @@ def train(root, out, device, epochs):
             print(epoch + 1, best, flush=True)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(
-        json.dumps(dict(schema=SCHEMA, metrics=metrics, weights=weights)), encoding="utf8"
+        json.dumps(dict(schema=schema, metrics=metrics, weights=weights)), encoding="utf8"
     )
     print(metrics)
 

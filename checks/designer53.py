@@ -10,10 +10,11 @@ from bard.core import read_midi
 from bard.trap42 import KEYS
 
 
-def check(root, generate=False, render=False):
+def check(root, generate=False, render=False, lab=False):
+    before, after = ("53", "54") if lab else ("52", "53")
     for i, key in enumerate(KEYS):
         form = None
-        for version in ("52", "53"):
+        for version in (before, after):
             out = root / key / version
             if generate:
                 if out.exists():
@@ -46,17 +47,26 @@ def check(root, generate=False, render=False):
                     "--sound",
                     "auto",
                 ]
+                if version == "53":
+                    cmd += ["--legacy53"]
                 if version == "52":
                     cmd += ["--legacy52"]
                 subprocess.run(cmd, check=True)
             report = json.loads((out / "arrangement.json").read_text(encoding="utf8"))
-            assert ("designer53" in report) == (version == "53")
+            assert ("designer53" in report) == (version != "52")
+            assert ("lab54" in report) == (version == "54")
             sections = [(r["name"], r["first_bar"] - 1, r["bars"]) for r in report["sections"]]
             if form is not None:
                 assert sections == form
             form = sections
             song = read_midi(out / "track.mid")
-            if version == "53":
+            if version == after:
+                if lab:
+                    assert report["phrasing54"]["phrases"] and "lead" in report["lab54"]["families"]
+                    assert (
+                        song.tracks[8].notes
+                        != read_midi(root / key / before / "track.mid").tracks[8].notes
+                    )
                 assert report["phrase52"]["extended"] and report["timbre52"]["voices"]
                 assert (
                     report["identity53"]["edits"] and (out / "presets" / "lead.bardvoice").exists()
@@ -70,7 +80,7 @@ def check(root, generate=False, render=False):
                 assert info["answers"] and info["recalls"]
                 assert all(v["audio"] is not None for v in info["scores"].values())
                 assert (out / "track.mid").read_bytes() != (
-                    root / key / "52" / "track.mid"
+                    root / key / before / "track.mid"
                 ).read_bytes()
                 assert any(e["type"] == "pitchwheel" for e in song.tracks[5].events)
                 assert song.ppq == 480
@@ -89,5 +99,6 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("--generate", action="store_true")
     parser.add_argument("--render", action="store_true")
+    parser.add_argument("--lab", action="store_true", help="Compare 5.3 and 5.4")
     args = parser.parse_args()
-    check(args.root, args.generate, args.render)
+    check(args.root, args.generate, args.render, args.lab)

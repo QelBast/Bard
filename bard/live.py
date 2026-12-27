@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import designer53, expression39, punch50, resynth37, synth35, synth38, timbre52
+from . import designer53, expression39, lab54, punch50, resynth37, synth35, synth38, timbre52
 from .bass import VOICES, synth
 from .preview import RATE, voice
 
@@ -111,6 +111,11 @@ class Channel:
             if self.voice51 in synth38.PATCHES and settings.get("instrument", "auto") == "auto"
             else None
         )
+        self.lab54 = None
+        if self.patch38 and all(
+            k in self.curves for k in (*lab54.PARTIALS, *lab54.CONTROLS, "type54", "family53")
+        ):
+            self.lab54 = lab54.tables([self.curves[k][1, 0] for k in lab54.PARTIALS])
         self.wave52 = None
         if self.patch38 and all(
             k in self.curves for k in (*timbre52.SECOND, "scan52", "detune52", "mod52")
@@ -389,12 +394,16 @@ class Channel:
                 scan = value("scan52")
                 modulation = value("mod52")
                 spread = value("detune52")
+            if self.lab54:
+                lab = [value(k) for k in lab54.CONTROLS]
+                kind = int(np.clip(round(4 * self.curves["type54"][1, 0]), 0, 4))
             layer = None
             if all(k in self.curves for k in (*designer53.PARAMS, "mix53", "family53")):
                 layer = [value(k) for k in (*designer53.PARAMS, "mix53")]
                 family = round(3 * self.curves["family53"][1, 0])
             release = max(
-                0.4 if layer is not None and family == 3 else 0, synth38.PATCHES[self.voice51][4]
+                0.4 if layer is not None and (family == 3 or (self.lab54 and kind == 3)) else 0,
+                synth38.PATCHES[self.voice51][4],
             )
             for a, b, note in active:
                 lo, hi = max(a, start), min(end, b + round(self.rate * release))
@@ -434,6 +443,20 @@ class Channel:
                         note.velocity / 127,
                         self.rate,
                     )
+                    if self.lab54:
+                        controls = [v[region] for v in lab]
+                        osc = lab54.voice(
+                            self.lab54,
+                            kind,
+                            controls,
+                            t,
+                            elapsed,
+                            440 * 2 ** ((note.pitch - 69) / 12),
+                            (b - a) / self.rate,
+                            note.velocity / 127,
+                            self.rate,
+                        )
+                        tone = tone * (1 - controls[0]) + osc
                     level = {"pad": 0.42, "chords": 0.52, "counter": 0.75, "arp": 0.66}.get(
                         self.role, 0.94
                     )

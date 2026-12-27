@@ -731,6 +731,16 @@ def main():
     parser.add_argument("--bass-lfo", type=int, choices=(0, 1, 2, 4), default=0)
     parser.add_argument("--trap-model", type=Path)
     parser.add_argument("--legacy46", action="store_true")
+    from .lab54 import CONTROLS, FAMILIES
+
+    parser.add_argument("--legacy53", action="store_true")
+    parser.add_argument("--phrasing54", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--lab-profile", type=Path)
+    parser.add_argument("--lab-family", choices=("auto", *FAMILIES), default="auto")
+    for name, default in CONTROLS.items():
+        parser.add_argument(
+            "--" + name, type=int, choices=range(101), default=default, metavar="0..100"
+        )
     parser.add_argument("--legacy52", action="store_true")
     parser.add_argument("--identity53", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--designer53", type=int, choices=range(101), default=78, metavar="0..100")
@@ -996,6 +1006,8 @@ def main():
             stem["transitions"] if stem and a.ref_harmony else None,
         )
         if a.genre in genres.CATALOG:
+            if a.lab_profile and not context:
+                report["_lab_profile"] = a.lab_profile
             if a.designer_profile and not context:
                 report["_designer_profile"] = a.designer_profile
             if a.voice_preset and not context:
@@ -1169,6 +1181,7 @@ def main():
                 "drop_profile",
                 "reference31",
                 "kit_folder",
+                "lab_profile",
                 "designer_profile",
                 "voice_preset",
                 "timbre_profile",

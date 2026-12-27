@@ -54,7 +54,15 @@ public partial class MainWindow
     static readonly string[] Family53 = ["auto", "keys", "guitar", "bell", "strings"];
     string? designerModel, voicePreset;
     int designer53 = 78, instrument53, variation53;
-    bool identity53 = true;
+    bool identity53 = true, phrasing54 = true;
+    int labFamily;
+    string? labModel;
+    static readonly string[] LabFamilies = ["auto", "keys", "guitar", "bell", "strings", "flute"];
+    internal static readonly (string Key, string Title, int Default)[] LabParams = [
+        ("lab54","Доля синтеза",64),("morph54","Баланс A / B",42),("unison54","Унисон",27),("fm54","FM",18),
+        ("speed54","Скорость LFO",38),("scan54","LFO → баланс",26),("vibrato54","LFO → высота",18),
+        ("env54","Огибающая → B",65),("velocity54","Акцент → A",38)];
+    int[] labValues = LabParams.Select(x => x.Default).ToArray();
     readonly Dictionary<int, int> trapInfluence = new();
     internal string[] GenerationArgs(Recipe r, string path)
     {
@@ -66,6 +74,10 @@ public partial class MainWindow
             trapArgs = [.. trapArgs, "--groove51", groove51.ToString(), "--palette51", palette51.ToString()];
             trapArgs = [.. trapArgs, "--timbre52", timbre52.ToString()];
             trapArgs = [.. trapArgs, "--designer53", designer53.ToString(), "--instrument53", Family53[instrument53], "--variation53", variation53.ToString()];
+            trapArgs = [.. trapArgs, "--lab-family", LabFamilies[labFamily]];
+            for (int i = 0; i < LabParams.Length; i++) trapArgs = [.. trapArgs, "--" + LabParams[i].Key, labValues[i].ToString()];
+            if (!phrasing54) trapArgs = [.. trapArgs, "--no-phrasing54"];
+            if (labModel != null && labValues[0] > 0 && designer53 > 0) trapArgs = [.. trapArgs, "--lab-profile", labModel];
             if (!identity53) trapArgs = [.. trapArgs, "--no-identity53"];
             if (designerModel != null && designer53 > 0) trapArgs = [.. trapArgs, "--designer-profile", designerModel];
             if (voicePreset != null && designer53 > 0) trapArgs = [.. trapArgs, "--voice-preset", voicePreset];
@@ -103,7 +115,7 @@ public partial class MainWindow
         var (gate, strength, file) = bassSettings.GetValueOrDefault(index, (100, 75, (string?)null));
         var panel = new StackPanel { Spacing = 3, Margin = new(0, 0, 10, 0) };
         var (depth, duck, speed) = synthSettings.GetValueOrDefault(index, (100, 60, 0));
-        panel.Children.Add(Line("*,Auto", Txt(Recipe.Labels[index], 23, Text, true), Txt("BASS DESIGNER    /    5.3", 13, Mint, true)));
+        panel.Children.Add(Line("*,Auto", Txt(Recipe.Labels[index], 23, Text, true), Txt("BASS DESIGNER    /    5.4", 13, Mint, true)));
         panel.Children.Add(Txt(index >= 5 ? hints[index - 5] : "Модуляция следует за ритмом баса и энергией секции.", 14, Muted));
         Slider ControlRow(string title, int min, int max, int value)
         {
@@ -132,7 +144,7 @@ public partial class MainWindow
         panel.Children.Add(Txt("Откройте автоматизацию партии и нарисуйте кривую ширины", 14));
         panel.Children.Add(Txt("или реверберации. Оставьте инструмент «Авто».", 14));
         panel.Children.Add(Txt("Свой тембр", 16, Mint, true));
-        panel.Children.Add(Txt("Добавьте профиль Trainer 5.3 в «Аудиореференсы».", 14));
+        panel.Children.Add(Txt("Добавьте профиль Trainer 5.4 в «Аудиореференсы».", 14));
         panel.Children.Add(Txt("Выберите «Весь трек» или «Атмосфера» и настройте «Звучание».", 14));
         var (artPower, glide, bend, personal) = expr39.GetValueOrDefault(index, (78, 65, 55, (string?)null));
         panel = new StackPanel { Spacing = 11 };
@@ -267,7 +279,35 @@ public partial class MainWindow
         panel.Children.Add(Row(Btn("Открыть пресет", () => Pick53(true)), Btn("Сбросить", () => { selectedVoice = null; voiceNote.Text = "Пресет не выбран"; }, "plain")));
         panel.Children.Add(voiceNote);
         panel.Children.Add(Txt("Пресет заменяет настройку своей партии. Синтезаторы → Авто · по партиям.", 14, Muted));
-        panel.Children.Add(Txt("Для звучания 5.2 снимите флажок и задайте 0 %.", 14, Mint));
+        panel.Children.Add(Txt("Доля инструмента управляет и слоем лаборатории.", 14, Mint));
+        var labPanel = new StackPanel { Spacing = 9, Margin = new(0, 12, 8, 0) };
+        panel = labPanel;
+        var selectedLab = labModel;
+        var labNote = Txt(selectedLab == null ? "Встроенная сеть" : Path.GetFileName(selectedLab), 13, Mint);
+        labNote.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
+        var shape = new CheckBox { Content = "Развивать фразу на протяжении восьми тактов", IsChecked = phrasing54 };
+        panel.Children.Add(shape);
+        var source = List(["Как у инструмента", "Клавиши", "Гитара", "Колокола", "Струнные", "Флейта"], labFamily);
+        panel.Children.Add(Line("170,*", Txt("Спектр лида", 14), source));
+        panel.Children.Add(Txt("A — атака, B — удержание. Синтезаторы → Авто · по партиям.", 14, Muted));
+        var knobs = LabParams.Select((p, i) => ControlRow(p.Title, 0, 100, labValues[i])).ToArray();
+        async void LoadLab()
+        {
+            var path = (await dlg.StorageProvider.OpenFilePickerAsync(new() { Title = "Профиль лаборатории", FileTypeFilter = [new("Bard") { Patterns = ["*.bardlab"] }] })).FirstOrDefault()?.TryGetLocalPath();
+            if (path == null) return;
+            try
+            {
+                if (new FileInfo(path).Length > 128000) throw new InvalidDataException();
+                using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
+                if (doc.RootElement.GetProperty("schema").GetString() != "bard.lab/1" || doc.RootElement.GetProperty("weights").GetArrayLength() != 4) throw new InvalidDataException();
+                selectedLab = path; labNote.Text = Path.GetFileName(path);
+                if (knobs[0].Value == 0) knobs[0].Value = 64;
+                if (character.Value == 0) character.Value = 78;
+            }
+            catch (Exception) { labNote.Text = "Проверьте файл. Текущий профиль сохранён."; }
+        }
+        panel.Children.Add(Row(Btn("Загрузить профиль", LoadLab), Btn("Встроенный", () => { selectedLab = null; labNote.Text = "Встроенная сеть"; }, "plain")));
+        panel.Children.Add(labNote);
         var selectedTimbre = timbreModel;
         var timbrePanel = new StackPanel { Spacing = 14, Margin = new(0, 12, 8, 0) };
         panel = timbrePanel;
@@ -440,7 +480,7 @@ public partial class MainWindow
 
         if (index < 5) foreach (var child in panel.Children.Skip(optional)) child.IsVisible = false;
 
-        var actions = Line("*,Auto,Auto", Txt(""), Btn("Отмена", () => dlg.Close(), "plain"), Btn("Применить", () => { if (index >= 10) { trapModel = selectedModel; sampleModel = selectedSamples; evolutionModel = selectedEvolution; evolutionMode = evolution.SelectedIndex; punchModel = selectedPunch; bass50 = (int)low.Value; drums50 = (int)hit.Value; grooveModel = selectedGroove; groove51 = (int)rhythm.Value; palette51 = (int)palette.Value; timbreModel = selectedTimbre; timbre52 = (int)morph.Value; phrase52 = phrasing.IsChecked == true; designerModel = selectedDesigner; voicePreset = selectedVoice; instrument53 = family.SelectedIndex; variation53 = variation.SelectedIndex; designer53 = (int)character.Value; identity53 = identity.IsChecked == true; } trapInfluence[index] = (int)influence.Value; expr39[index] = ((int)expression.Value, (int)slide.Value, (int)pitch.Value, personal); synth38[index] = (tones.SelectedIndex, (int)spread.Value, (int)room.Value); sound37[index] = ((int)spectral.Value, drums.SelectedIndex); drops36[index] = (drop.SelectedIndex, (int)growth.Value, profile); synthSettings[index] = ((int)mod.Value, (int)pump.Value, rates[lfo.SelectedIndex]); kits[index] = (selector.SelectedIndex, folder); bassSettings[index] = ((int)duration.Value, (int)amount.Value, file); dlg.Close(); }, "primary"));
+        var actions = Line("*,Auto,Auto", Txt(""), Btn("Отмена", () => dlg.Close(), "plain"), Btn("Применить", () => { if (index >= 10) { trapModel = selectedModel; sampleModel = selectedSamples; evolutionModel = selectedEvolution; evolutionMode = evolution.SelectedIndex; punchModel = selectedPunch; bass50 = (int)low.Value; drums50 = (int)hit.Value; grooveModel = selectedGroove; groove51 = (int)rhythm.Value; palette51 = (int)palette.Value; timbreModel = selectedTimbre; timbre52 = (int)morph.Value; phrase52 = phrasing.IsChecked == true; designerModel = selectedDesigner; voicePreset = selectedVoice; instrument53 = family.SelectedIndex; variation53 = variation.SelectedIndex; designer53 = (int)character.Value; identity53 = identity.IsChecked == true; phrasing54 = shape.IsChecked == true; labFamily = source.SelectedIndex; labModel = selectedLab; labValues = knobs.Select(k => (int)k.Value).ToArray(); } trapInfluence[index] = (int)influence.Value; expr39[index] = ((int)expression.Value, (int)slide.Value, (int)pitch.Value, personal); synth38[index] = (tones.SelectedIndex, (int)spread.Value, (int)room.Value); sound37[index] = ((int)spectral.Value, drums.SelectedIndex); drops36[index] = (drop.SelectedIndex, (int)growth.Value, profile); synthSettings[index] = ((int)mod.Value, (int)pump.Value, rates[lfo.SelectedIndex]); kits[index] = (selector.SelectedIndex, folder); bassSettings[index] = ((int)duration.Value, (int)amount.Value, file); dlg.Close(); }, "primary"));
         var tabs = new TabControl
         {
             ItemsSource = new TabItem[]{
@@ -450,7 +490,7 @@ public partial class MainWindow
         },
             SelectedIndex = 0
         };
-        if (index >= 10) tabs.ItemsSource = ((TabItem[])tabs.ItemsSource!).Append(new TabItem { Header = "Семплы", Content = new ScrollViewer { Content = samplePanel } }).Append(new TabItem { Header = "Развитие", Content = new ScrollViewer { Content = evoPanel } }).Append(new TabItem { Header = "Грув", Content = new ScrollViewer { Content = groovePanel } }).Append(new TabItem { Header = "Тембры", Content = new ScrollViewer { Content = timbrePanel } }).Append(new TabItem { Header = "Инструменты", Content = new ScrollViewer { Content = designerPanel } }).ToArray();
+        if (index >= 10) tabs.ItemsSource = ((TabItem[])tabs.ItemsSource!).Append(new TabItem { Header = "Семплы", Content = new ScrollViewer { Content = samplePanel } }).Append(new TabItem { Header = "Развитие", Content = new ScrollViewer { Content = evoPanel } }).Append(new TabItem { Header = "Грув", Content = new ScrollViewer { Content = groovePanel } }).Append(new TabItem { Header = "Тембры", Content = new ScrollViewer { Content = timbrePanel } }).Append(new TabItem { Header = "Инструменты", Content = new ScrollViewer { Content = designerPanel } }).Append(new TabItem { Header = "Лаборатория", Content = new ScrollViewer { Content = labPanel } }).ToArray();
         SynthTabs = tabs;
         dlg.Content = PanelBox(Stack("*,44", tabs, actions), new(24, 14), Bg);
         try { await dlg.ShowDialog(this); } finally { SynthTabs = null; BassWindow = null; }
