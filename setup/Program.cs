@@ -6,10 +6,10 @@ if (!OperatingSystem.IsWindows()) return 1;
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 bool test = args.Length == 2 && args[0] == "--extract";
 string target = test ? Path.GetFullPath(args[1]) : Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bard Studio", "5.2");
+    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Bard Studio", "5.3");
 try
 {
-    Console.WriteLine("Bard Studio 5.2  ·  Windows x64\n" + target);
+    Console.WriteLine("Bard Studio 5.3  ·  Windows x64\n" + target);
     if (Directory.Exists(target))
         throw new IOException("Папка уже существует. Сохраните свои проекты и переименуйте папку перед повторной установкой.");
     if (!test)
@@ -21,7 +21,7 @@ try
     using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip");
     using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
     if (archive.GetEntry("runtime/Lib/site-packages/defusedxml/ElementTree.py") == null)
-        throw new InvalidDataException("В установщике отсутствует defusedxml. Используйте полную сборку Bard Studio 5.2.");
+        throw new InvalidDataException("В установщике отсутствует defusedxml. Используйте полную сборку Bard Studio 5.3.");
     var staging = target + "-" + Guid.NewGuid().ToString("N");
     archive.ExtractToDirectory(staging);
     var guides = Directory.CreateDirectory(Path.Combine(staging, "Manuals"));
@@ -38,7 +38,7 @@ try
         var exe = Path.Combine(target, "BardStudio.exe");
         var menu = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
         dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", true));
-        dynamic shortcut = shell.CreateShortcut(Path.Combine(menu, "Bard Studio 5.2.lnk"));
+        dynamic shortcut = shell.CreateShortcut(Path.Combine(menu, "Bard Studio 5.3.lnk"));
         shortcut.TargetPath = exe;
         shortcut.WorkingDirectory = target;
         shortcut.Save();

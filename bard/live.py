@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import expression39, punch50, resynth37, synth35, synth38, timbre52
+from . import designer53, expression39, punch50, resynth37, synth35, synth38, timbre52
 from .bass import VOICES, synth
 from .preview import RATE, voice
 
@@ -389,7 +389,13 @@ class Channel:
                 scan = value("scan52")
                 modulation = value("mod52")
                 spread = value("detune52")
-            release = synth38.PATCHES[self.voice51][4]
+            layer = None
+            if all(k in self.curves for k in (*designer53.PARAMS, "mix53", "family53")):
+                layer = [value(k) for k in (*designer53.PARAMS, "mix53")]
+                family = round(3 * self.curves["family53"][1, 0])
+            release = max(
+                0.4 if layer is not None and family == 3 else 0, synth38.PATCHES[self.voice51][4]
+            )
             for a, b, note in active:
                 lo, hi = max(a, start), min(end, b + round(self.rate * release))
                 if hi <= lo:
@@ -400,26 +406,41 @@ class Channel:
                 gain = note.velocity / 127
                 if "decay41" in self.curves:
                     gain = gain * np.exp(-12 * self.curves["decay41"][1, 0] * t)
-                stereo[:, region] += (
-                    synth38.voice(
-                        self.voice51,
-                        self.patch38,
-                        note.pitch,
-                        t,
-                        (b - a) / self.rate,
-                        self.rate,
-                        width[region],
-                        elapsed,
-                        self.curves["drive42"][1, 0] if "drive42" in self.curves else 0,
-                        bell[region] if bell is not None else None,
-                        grit[region] if grit is not None else None,
-                        color[region] if color is not None else None,
-                        (self.wave52, scan[region], modulation[region], spread[region])
-                        if self.wave52
-                        else None,
-                    )
-                    * gain
+                base = synth38.voice(
+                    self.voice51,
+                    self.patch38,
+                    note.pitch,
+                    t,
+                    (b - a) / self.rate,
+                    self.rate,
+                    width[region],
+                    elapsed,
+                    self.curves["drive42"][1, 0] if "drive42" in self.curves else 0,
+                    bell[region] if bell is not None else None,
+                    grit[region] if grit is not None else None,
+                    color[region] if color is not None else None,
+                    (self.wave52, scan[region], modulation[region], spread[region])
+                    if self.wave52
+                    else None,
                 )
+                if layer is not None:
+                    tone, amount = designer53.voice(
+                        family,
+                        [v[region] for v in layer],
+                        t,
+                        elapsed,
+                        440 * 2 ** ((note.pitch - 69) / 12),
+                        (b - a) / self.rate,
+                        note.velocity / 127,
+                        self.rate,
+                    )
+                    level = {"pad": 0.42, "chords": 0.52, "counter": 0.75, "arp": 0.66}.get(
+                        self.role, 0.94
+                    )
+                    base = base * (1 - 0.84 * amount) * gain + tone * amount * level * (
+                        note.velocity / 127
+                    )
+                stereo[:, region] += base if layer is not None else base * gain
             if "expression39" in self.curves:
                 stereo *= value("expression39")
             wet = self.room38(stereo, self.rate, buffer_size=BLOCK, reset=self.reset)

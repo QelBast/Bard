@@ -30,7 +30,7 @@ class Panel final: public CPluginView {
     std::shared_ptr<MidiTransport> transport;
     HANDLE job=nullptr;
     void help(){
-        auto pdf=home()/L"5.2"/L"Manuals"/L"Bard-Bridge-RU.pdf";
+        auto pdf=home()/L"5.3"/L"Manuals"/L"Bard-Bridge-RU.pdf";
         if(!fs::exists(pdf)){
             HMODULE module{};wchar_t path[MAX_PATH]{};
             if(GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -67,9 +67,9 @@ class Panel final: public CPluginView {
     void launch(bool extend,bool recorded=false){
         if(job||transport->capture.armed)return;
         auto base=home();if(base.empty())return;
-        auto root=base/L"5.2";
+        auto root=base/L"5.3";
         auto exe=root/L"runtime"/L"python.exe";
-        if(!fs::exists(exe)){SetWindowTextW(info,L"Для генерации установите Bard Studio 5.2.");return;}
+        if(!fs::exists(exe)){SetWindowTextW(info,L"Для генерации установите Bard Studio 5.3.");return;}
         const wchar_t* names[]={L"deep-house",L"techno",L"trance",L"dnb",L"tech-house",L"dubstep",L"brostep",L"brazilian-phonk",L"riddim-dubstep",L"melodic-dubstep"};
         std::wstring cmd=L"\""+exe.wstring()+L"\" -m bard.bridge \""+(base/L"Bridge").wstring()+L"\" --genre ";
         int index=int(SendMessageW(genres,CB_GETCURSEL,0,0)); if(index<0||index>=10)return; cmd+=names[index];
@@ -208,7 +208,7 @@ class Panel final: public CPluginView {
                         int i=(int)SendMessageW(self.list,LB_GETCURSEL,0,0);
                         bool ok=i>=0 && size_t(i)<self.files.size() && self.transport->load(self.files[i]);
                         if(ok){self.transport->live.mode=0;SendDlgItemMessageW(h,13,CB_SETCURSEL,0,0);}
-                        SetWindowTextW(self.info,ok?L"MIDI Out · старт с первой доли проекта DAW. Запустите транспорт.":L"Нет данных для MIDI Out. Повторите экспорт из Studio 5.2.");
+                        SetWindowTextW(self.info,ok?L"MIDI Out · старт с первой доли проекта DAW. Запустите транспорт.":L"Нет данных для MIDI Out. Повторите экспорт из Studio 5.3.");
                         return 0;
                     }
                     case 9:self.transport->live.mode=0;SendDlgItemMessageW(h,13,CB_SETCURSEL,0,0);self.transport->queue(std::make_unique<MidiTransport::Clip>());SetWindowTextW(self.info,L"MIDI Out выключен.");return 0;
@@ -217,9 +217,9 @@ class Panel final: public CPluginView {
                     case 3:{
                         auto root=home();
                         if(root.empty())return 0;
-                        auto app=root/L"5.2"/L"BardStudio.exe";
+                        auto app=root/L"5.3"/L"BardStudio.exe";
                         if(!fs::exists(app) || (INT_PTR)ShellExecuteW(h,L"open",app.c_str(),nullptr,app.parent_path().c_str(),SW_SHOW)<=32)
-                            SetWindowTextW(self.info,L"Откройте Bard Studio 5.2 вручную и отправьте MIDI через экспорт.");
+                            SetWindowTextW(self.info,L"Откройте Bard Studio 5.3 вручную и отправьте MIDI через экспорт.");
                         return 0;
                     }
                 }
@@ -353,5 +353,5 @@ public:
 }
 BEGIN_FACTORY_DEF("Bard Studio","","")
 DEF_CLASS2(INLINE_UID(0x1CA23BD4,0x78324D51,0x949BB750,0x155D930E),PClassInfo::kManyInstances,
-    kVstAudioEffectClass,"Bard Bridge",0,"Fx|Tools","5.2.0",kVstVersionString,Bridge::create)
+    kVstAudioEffectClass,"Bard Bridge",0,"Fx|Tools","5.3.0",kVstVersionString,Bridge::create)
 END_FACTORY

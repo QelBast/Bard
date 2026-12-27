@@ -158,7 +158,7 @@ public partial class MainWindow : Window
         var foot = PanelBox(Line("Auto,*,Auto", layers, Txt("Alt + щелчок по слою — сменить партию", 12, Muted), Row(vel, velocity, delete)), new(15, 0));
         workspace = Workshop(rollHeader, foot);
         var main = BuildDock(side);
-        Content = Stack("63,*,31", header, main, PanelBox(Line("Auto,*,Auto,Auto", Txt("BARD   /   5.2", 11, Mint, true), status, Row(Btn("Версии", () => _ = VersionDialog(), "plain"), layoutMenu, Btn("Модели", () => _ = ModelDialog(), "plain")), levelMeter), new(18, 0), "#161A1D"));
+        Content = Stack("63,*,31", header, main, PanelBox(Line("Auto,*,Auto,Auto", Txt("BARD   /   5.3", 11, Mint, true), status, Row(Btn("Версии", () => _ = VersionDialog(), "plain"), layoutMenu, Btn("Модели", () => _ = ModelDialog(), "plain")), levelMeter), new(18, 0), "#161A1D"));
         grid.SelectionChanged += (_, _) => { session.Step = grid.SelectedIndex switch { 0 => 240, 2 => 60, 3 => 160, 4 => 80, 5 => 40, _ => 120 }; piano.InvalidateVisual(); };
         zoom.SelectionChanged += (_, _) => { session.Bars = 2 << zoom.SelectedIndex; session.Choose(session.Index, session.Page * session.Song.Bar); Refresh(); };
         genre.SelectionChanged += (_, _) => { if (!updating && genre.SelectedIndex >= 0) { promptApplied = prompt.Text; tempo.Text = Recipe.Tempos[genre.SelectedIndex].ToString(); mode.SelectedIndex = Recipe.Scales[genre.SelectedIndex]; } };
@@ -218,7 +218,7 @@ public partial class MainWindow : Window
         RefreshWorkshop(); player.Update(session, loop);
         if (displayedTrack != session.Index && sounds.Classes.Contains("tabOn")) LibraryView();
         if (displayedTrack != session.Index && mixer.IsVisible && switchMix.Classes.Contains("tabOn")) DrawMixer();
-        Title = "Bard Studio 5.2  ·  " + name + (session.Dirty ? " *" : "");
+        Title = "Bard Studio 5.3  ·  " + name + (session.Dirty ? " *" : "");
         ToolTip.SetTip(projectName, name); projectName.Text = name + (session.Dirty ? "  •" : "");
         stats.Text = $"{session.Song.Bpm} BPM     /     4⁄4     /     {session.Song.End / session.Song.Bar} тактов";
         part.Text = Ru(session.Part.Name); part.Foreground = Ink(Hue(session.Index));
@@ -387,6 +387,20 @@ public partial class MainWindow : Window
         var file = await StorageProvider.SaveFilePickerAsync(new() { Title = title, SuggestedFileName = safe + "." + ext, DefaultExtension = ext, ShowOverwritePrompt = true, FileTypeChoices = [new(ext.ToUpper()) { Patterns = ["*." + ext] }] });
         return file?.TryGetLocalPath();
     }
+    internal static string VoiceSettings53(Part part)
+    {
+        double First(string k) => part.Curves[k].First().Value;
+        string[] keys = ["attack53", "decay53", "fm53", "noise53", "cutoff53", "body53", "drive53", "motion53"];
+        return System.Text.Json.JsonSerializer.Serialize(new
+        {
+            schema = "bard.voice/1",
+            genre = new[] { "trap", "dark-trap", "hard-trap", "trap-metal" }[(int)Math.Round(First("genre53") * 3)],
+            role = part.Role,
+            family = Family53[1 + (int)Math.Round(First("family53") * 3)],
+            variation = Enumerable.Range(0, 3).Select(i => 2 * First("var53_" + i) - 1).ToArray(),
+            parameters = keys.ToDictionary(k => k, First)
+        });
+    }
     void Export()
     {
         if (job != null) return;
@@ -411,7 +425,21 @@ public partial class MainWindow : Window
             }
             catch (Exception e) { Message(e.Message); }
         };
-        var menu = new ContextMenu { ItemsSource = new[] { all, one, mixMidi, bridge, wav, stems, sound } };
+        var preset = new MenuItem { Header = "Пресет инструмента · " + Ru(session.Part.Name), IsEnabled = session.Part.Curves.ContainsKey("family53") };
+        preset.Click += async (_, _) =>
+        {
+            try
+            {
+                var part = session.Part;
+                var content = VoiceSettings53(part);
+                var path = await Pick("bardvoice", "Сохранить начальные настройки инструмента", part.Name);
+                if (path == null) return;
+                await File.WriteAllTextAsync(path, content);
+                Message("Пресет сохранён в " + path);
+            }
+            catch (Exception ex) { Message(ex.Message); }
+        };
+        var menu = new ContextMenu { ItemsSource = new[] { all, one, mixMidi, bridge, wav, stems, preset, sound } };
         menu.Open(export);
     }
     async Task Midi(bool one, bool automation = false)

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Version>5.2.0</Version>
+    <Version>5.3.0</Version>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -17,6 +17,6 @@
     <EmbeddedResource Include="../output/pdf/Bard-Studio-RU.pdf" LogicalName="Bard-Studio-RU.pdf" />
     <EmbeddedResource Include="../output/pdf/Bard-Bridge-RU.pdf" LogicalName="Bard-Bridge-RU.pdf" />
     <EmbeddedResource Include="../output/pdf/Bard-Trainer-RU.pdf" LogicalName="Bard-Trainer-RU.pdf" />
-    <EmbeddedResource Include="../runs/StudioPayload52.zip" LogicalName="payload.zip" />
+    <EmbeddedResource Include="../runs/StudioPayload53.zip" LogicalName="payload.zip" />
   </ItemGroup>
 </Project>

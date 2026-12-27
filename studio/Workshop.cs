@@ -66,6 +66,7 @@ public partial class MainWindow
             entries.AddRange([("bell47", "Лид · Звон"), ("grit47", "Лид · Перегруз")]);
         if (session.Part.Curves.ContainsKey("edge47") && session.Mix(session.Index).Instrument is "808" or "growl")
             entries.Add(("edge47", "Бас · Перегруз"));
+        if (session.Part.Curves.ContainsKey("family53")) entries.AddRange([("mix53", "Инструмент · Доля"), ("attack53", "Инструмент · Атака"), ("decay53", "Инструмент · Затухание"), ("fm53", "Инструмент · FM"), ("noise53", "Инструмент · Шум"), ("cutoff53", "Инструмент · Фильтр"), ("body53", "Инструмент · Корпус"), ("drive53", "Инструмент · Перегруз"), ("motion53", "Инструмент · Вибрато")]);
         if (session.Part.Curves.ContainsKey("scan52")) entries.AddRange([("scan52", "Волны · Переход A/B"), ("detune52", "Волны · Расстройка"), ("mod52", "Волны · Модуляция")]);
         if (session.Part.Curves.ContainsKey("color51")) entries.Add(("color51", "Тембр · Яркость атаки"));
         if (session.Part.Curves.ContainsKey("punch50")) entries.Add(("punch50", "Ударные · Атака"));

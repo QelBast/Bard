@@ -731,6 +731,15 @@ def main():
     parser.add_argument("--bass-lfo", type=int, choices=(0, 1, 2, 4), default=0)
     parser.add_argument("--trap-model", type=Path)
     parser.add_argument("--legacy46", action="store_true")
+    parser.add_argument("--legacy52", action="store_true")
+    parser.add_argument("--identity53", action=argparse.BooleanOptionalAction, default=True)
+    parser.add_argument("--designer53", type=int, choices=range(101), default=78, metavar="0..100")
+    parser.add_argument(
+        "--instrument53", choices=["auto", "keys", "guitar", "bell", "strings"], default="auto"
+    )
+    parser.add_argument("--variation53", type=int, default=0)
+    parser.add_argument("--designer-profile", type=Path)
+    parser.add_argument("--voice-preset", type=Path)
     parser.add_argument("--legacy51", action="store_true")
     parser.add_argument("--phrase52", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--timbre52", type=int, choices=range(101), default=90, metavar="0..100")
@@ -987,6 +996,10 @@ def main():
             stem["transitions"] if stem and a.ref_harmony else None,
         )
         if a.genre in genres.CATALOG:
+            if a.designer_profile and not context:
+                report["_designer_profile"] = a.designer_profile
+            if a.voice_preset and not context:
+                report["_voice_preset"] = a.voice_preset
             if a.timbre_profile and not context:
                 report["_timbre_profile"] = a.timbre_profile
             if a.groove_profile and not context:
@@ -1156,6 +1169,8 @@ def main():
                 "drop_profile",
                 "reference31",
                 "kit_folder",
+                "designer_profile",
+                "voice_preset",
                 "timbre_profile",
                 "groove_profile",
                 "punch_profile",

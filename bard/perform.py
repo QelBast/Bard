@@ -30,9 +30,10 @@ def render(project, report, directory, feel, swing, sound):
         end = start + project.ppq * 16
         original = [n for n in lead.notes if start <= n.start < end]
     pins = report.pop("_pins", None)
-    from . import timbre52
+    from . import designer53, timbre52
 
     timbre52.arrange(project, report, seed)
+    designer53.arrange(project, report)
     humanize(project, report["sections"], seed, feel, swing)
     if locked:
         lead.notes = sorted(original + [n for n in lead.notes if not start <= n.start < end])
@@ -209,6 +210,7 @@ def render(project, report, directory, feel, swing, sound):
             synth_design(data, report, *report.pop("_synth38"))
         groove51.palette(project, data, report, seed)
         timbre52.design(data, report, seed)
+        designer53.design(project, data, report, seed, directory)
         for i, lanes in lanes50.items():
             data["tracks"][i].setdefault("curves", {}).update(lanes)
         amount48 = report.pop("_fx48", 0)
